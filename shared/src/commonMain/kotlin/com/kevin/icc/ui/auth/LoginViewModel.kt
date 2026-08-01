@@ -14,8 +14,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class LoginUiState(
-    val login: String = "",
-    val password: String = "",
+    // TODO(prod): compte de test prérempli pour le dev — À RETIRER avant une mise en production publique.
+    val login: String = "yankamkevin95@gmail.com",
+    val password: String = "VTquCKqiGP6h96N",
     val submitting: Boolean = false,
     val error: String? = null
 ) {
