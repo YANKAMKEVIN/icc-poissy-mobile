@@ -26,9 +26,9 @@ data class PendingScan(val token: String, val serviceId: Int)
  */
 class ScanQueue(
     private val attendance: AttendanceRepository,
-    private val connectivity: ConnectivityObserver
+    private val connectivity: ConnectivityObserver,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val mutex = Mutex()
     private val _pending = MutableStateFlow<List<PendingScan>>(emptyList())
     val pending: StateFlow<List<PendingScan>> = _pending.asStateFlow()

@@ -45,6 +45,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin.icc.core.platform.QrScannerView
 import com.kevin.icc.domain.model.Gender
 import com.kevin.icc.domain.model.Service
+import androidx.compose.ui.platform.testTag
+import com.kevin.icc.ui.components.TestTags
 import com.kevin.icc.ui.components.ScannerFrame
 import com.kevin.icc.ui.components.scaleOnClick
 import androidx.compose.material.icons.Icons
@@ -104,11 +106,11 @@ fun CheckInScreen(
                 Pill("⟳ Changer", onClick = onBack)
             }
 
-            // Feedback banner
             AnimatedVisibility(
                 visible = state.feedback != null,
                 enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
+                exit = fadeOut() + shrinkVertically(),
+                modifier = Modifier.testTag(TestTags.FEEDBACK_BANNER)
             ) {
                 state.feedback?.let { fb ->
                     Box(
@@ -185,7 +187,7 @@ fun CheckInScreen(
                         stringResource(Res.string.action_cancel).uppercase(),
                         color = IccColors.Gold,
                         fontWeight = FontWeight.Black,
-                        modifier = Modifier.clickable { viewModel.undoLastChild() }
+                        modifier = Modifier.clickable { viewModel.undoLastChild() }.testTag(TestTags.UNDO_CHILD_BUTTON)
                     )
                 }
             }
@@ -212,10 +214,10 @@ fun CheckInScreen(
                 Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ActionCard("✍️", stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f)) { showManual = true }
-                ActionCard("⭐", stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f)) { showGuest = true }
-                ActionCard("🧒", stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f)) { viewModel.checkInChild() }
-                ActionCard(state.count.toString(), stringResource(Res.string.attendance_presents), IccColors.ScanCard, Color.White, Modifier.weight(1f), isCount = true) {}
+                ActionCard("✍️", stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f).testTag(TestTags.MANUAL_ENTRY_CARD)) { showManual = true }
+                ActionCard("⭐", stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f).testTag(TestTags.GUEST_ENTRY_CARD)) { showGuest = true }
+                ActionCard("🧒", stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f).testTag(TestTags.CHILD_ENTRY_CARD)) { viewModel.checkInChild() }
+                ActionCard(state.count.toString(), stringResource(Res.string.attendance_presents), IccColors.ScanCard, Color.White, Modifier.weight(1f).testTag(TestTags.SCAN_COUNT_BADGE), isCount = true) {}
             }
         }
     }
@@ -295,9 +297,14 @@ private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDi
             Text("Saisie manuelle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             OutlinedTextField(
                 state.query, viewModel::onQueryChange,
-                label = { Text(stringResource(Res.string.attendance_search_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                label = { Text(stringResource(Res.string.attendance_search_hint)) }, 
+                singleLine = true, 
+                modifier = Modifier.fillMaxWidth().testTag(TestTags.MANUAL_SEARCH_FIELD)
             )
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(
+                modifier = Modifier.testTag(TestTags.MANUAL_SHEET_LIST),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 items(state.results) { member ->
                     Row(
                         Modifier.fillMaxWidth().clickable { viewModel.checkInMember(member); onDismiss() }.padding(vertical = 12.dp),
@@ -312,7 +319,7 @@ private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDi
             OutlinedButton(onClick = { 
                 viewModel.onQueryClear()
                 onDismiss() 
-            }, modifier = Modifier.fillMaxWidth()) { Text("Annuler") }
+            }, modifier = Modifier.fillMaxWidth().testTag(TestTags.MANUAL_SHEET_CANCEL)) { Text("Annuler") }
         }
     }
 }

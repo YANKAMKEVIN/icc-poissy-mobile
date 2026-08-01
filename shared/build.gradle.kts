@@ -74,6 +74,9 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(libs.compose.uiTest)
+            implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

@@ -52,7 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.testTag
 import com.kevin.icc.core.platform.isIOS
+import com.kevin.icc.ui.components.TestTags
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.ui.components.GlassContainer
 import com.kevin.icc.ui.attendance.AttendanceFlow
@@ -107,7 +109,8 @@ fun RootScreen(
                                         .clip(CircleShape)
                                         .background(IccColors.Gold.copy(alpha = 0.15f))
                                         .clickable { /* pending scans replay automatically */ }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        .testTag(TestTags.SYNC_BADGE),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("⟳", color = IccColors.Gold)
@@ -135,7 +138,7 @@ fun RootScreen(
             // Android keeps an opaque Material NavigationBar. iOS uses a translucent glass bar
             // overlaid over the content (below) so the content shows through it.
             if (!immersive && tabs.size > 1 && !isIOS) {
-                NavigationBar {
+                NavigationBar(Modifier.testTag(TestTags.TAB_BAR)) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = selected == tab,

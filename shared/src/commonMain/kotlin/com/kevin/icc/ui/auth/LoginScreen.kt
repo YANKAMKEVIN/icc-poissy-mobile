@@ -46,6 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.height
 
+import androidx.compose.ui.platform.testTag
+import com.kevin.icc.ui.components.TestTags
+
 @Composable
 fun LoginScreen(
     onLoggedIn: (AuthSession) -> Unit,
@@ -108,7 +111,7 @@ fun LoginScreen(
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Next
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag(TestTags.LOGIN_FIELD)
                 )
 
                 OutlinedTextField(
@@ -121,13 +124,13 @@ fun LoginScreen(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done
                     ),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag(TestTags.PASSWORD_FIELD)
                 )
 
                 com.kevin.icc.ui.components.AdaptivePrimaryButton(
                     onClick = { viewModel.submit(onLoggedIn) },
                     enabled = state.canSubmit,
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(50.dp).scaleOnClick(onClick = { viewModel.submit(onLoggedIn) })
+                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(50.dp).scaleOnClick(onClick = { viewModel.submit(onLoggedIn) }).testTag(TestTags.LOGIN_BUTTON)
                 ) {
                     if (state.submitting) {
                         CircularProgressIndicator(

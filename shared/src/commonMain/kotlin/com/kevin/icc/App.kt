@@ -28,6 +28,8 @@ import com.kevin.icc.ui.root.RootScreen
 import com.kevin.icc.ui.root.RootState
 import com.kevin.icc.ui.root.RootViewModel
 import com.kevin.icc.ui.theme.IccTheme
+import androidx.compose.ui.platform.testTag
+import com.kevin.icc.ui.components.TestTags
 import iccmobile.shared.generated.resources.Res
 import iccmobile.shared.generated.resources.state_offline_mode
 import org.jetbrains.compose.resources.stringResource
@@ -64,7 +66,7 @@ fun App() {
                     if (!isConnected) {
                         Box(
                             Modifier.fillMaxWidth().background(Color.Red.copy(alpha = 0.8f))
-                                .statusBarsPadding().padding(4.dp),
+                                .statusBarsPadding().padding(4.dp).testTag(TestTags.OFFLINE_BANNER),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
