@@ -1,6 +1,11 @@
 package com.kevin.icc.ui.attendance
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin.icc.core.platform.QrScannerView
 import com.kevin.icc.domain.model.Gender
 import com.kevin.icc.domain.model.Service
+import com.kevin.icc.ui.components.ScannerFrame
 import com.kevin.icc.ui.components.scaleOnClick
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FlashOff
@@ -99,14 +105,27 @@ fun CheckInScreen(
             }
 
             // Feedback banner
-            state.feedback?.let { fb ->
-                Text(
-                    fb.message,
-                    color = if (fb.isError) Color(0xFFFF6B6B) else Color(0xFF34D399),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    textAlign = TextAlign.Center
-                )
+            AnimatedVisibility(
+                visible = state.feedback != null,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                state.feedback?.let { fb ->
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (fb.isError) Color(0xFFFF6B6B).copy(alpha = 0.2f) else Color(0xFF34D399).copy(alpha = 0.2f))
+                            .padding(12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            fb.message,
+                            color = if (fb.isError) Color(0xFFFF6B6B) else Color(0xFF34D399),
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
             }
 
             // Scanner with corner-bracket frame
@@ -121,13 +140,23 @@ fun CheckInScreen(
                     modifier = Modifier.fillMaxSize()
                 )
                 
-                // Visual frame with flash feedback
+                // Visual frame with corners and flash feedback
                 Box(
-                    Modifier.fillMaxWidth(0.7f).aspectRatio(1f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(4.dp, animatedFlashColor, RoundedCornerShape(24.dp))
-                )
+                    Modifier.fillMaxWidth(0.7f).aspectRatio(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ScannerFrame(
+                        modifier = Modifier.fillMaxSize(),
+                        color = if (scanFlashColor != Color.Transparent) scanFlashColor else Color.White
+                    )
+                    
+                    // Subtle background inside the frame
+                    Box(
+                        Modifier.fillMaxSize(0.95f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color.White.copy(alpha = 0.02f))
+                    )
+                }
 
                 // Torch toggle
                 IconButton(
@@ -194,7 +223,10 @@ fun CheckInScreen(
     if (showGuest) GuestSheet(onDismiss = { showGuest = false }) { fn, ln, g, fv ->
         viewModel.checkInGuest(fn, ln, g, fv); showGuest = false
     }
-    if (showManual) ManualSheet(state, viewModel, onDismiss = { showManual = false })
+    if (showManual) ManualSheet(state, viewModel, onDismiss = { 
+        showManual = false
+        viewModel.onQueryClear()
+    })
 }
 
 @Composable
@@ -222,12 +254,13 @@ private fun ActionCard(icon: String, label: String, bg: Color, fg: Color, modifi
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, Boolean) -> Unit) {
+    val sheet = rememberModalBottomSheetState()
     var firstname by remember { mutableStateOf("") }
     var lastname by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf<Gender?>(null) }
     var firstVisit by remember { mutableStateOf(false) }
 
-    com.kevin.icc.ui.components.AdaptiveBottomSheet(onDismiss = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Enregistrer un invité", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Prénom et nom optionnels", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -256,7 +289,8 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDismiss: () -> Unit) {
-    com.kevin.icc.ui.components.AdaptiveBottomSheet(onDismiss = onDismiss) {
+    val sheet = rememberModalBottomSheetState()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Saisie manuelle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             OutlinedTextField(
@@ -275,7 +309,10 @@ private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDi
                     HorizontalDivider()
                 }
             }
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Annuler") }
+            OutlinedButton(onClick = { 
+                viewModel.onQueryClear()
+                onDismiss() 
+            }, modifier = Modifier.fillMaxWidth()) { Text("Annuler") }
         }
     }
 }

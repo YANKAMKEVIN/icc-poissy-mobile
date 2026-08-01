@@ -44,6 +44,7 @@ class CheckInViewModel(
     val state: StateFlow<CheckInUiState> = _state.asStateFlow()
 
     private var countJob: Job? = null
+    private var feedbackJob: Job? = null
 
     // Displayed count = server truth + optimistic -12 ans not yet committed.
     private var serverCount = 0
@@ -55,7 +56,12 @@ class CheckInViewModel(
         // The pending-scans badge tracks a local flow — always safe to observe.
         viewModelScope.launch {
             scanQueue.pending.collect { pending ->
+                val oldSize = _state.value.pendingCount
                 _state.update { it.copy(pendingCount = pending.size) }
+                // If the queue just cleared, refresh the count to show replayed scans in the total
+                if (oldSize > 0 && pending.isEmpty()) {
+                    refreshCount()
+                }
             }
         }
     }
@@ -117,6 +123,10 @@ class CheckInViewModel(
         }
     }
 
+    fun onQueryClear() {
+        _state.update { it.copy(query = "", results = emptyList(), searching = false) }
+    }
+
     fun checkInMember(member: UserSummary) = submitResult {
         attendance.checkInMember(member.id, serviceId)
     }
@@ -160,14 +170,17 @@ class CheckInViewModel(
         job.cancel()
         pendingChild = (pendingChild - 1).coerceAtLeast(0)
         _state.update {
-            it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty(),
-                feedback = Feedback("−12 ans retiré", isError = false))
+            it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty())
         }
+        show("−12 ans retiré", isError = false)
     }
 
     fun retryPending() { viewModelScope.launch { scanQueue.replay(); refreshCount() } }
 
-    fun dismissFeedback() = _state.update { it.copy(feedback = null) }
+    fun dismissFeedback() {
+        feedbackJob?.cancel()
+        _state.update { it.copy(feedback = null) }
+    }
 
     private fun submitResult(block: suspend () -> ScanResult) {
         viewModelScope.launch {
@@ -190,8 +203,14 @@ class CheckInViewModel(
         }
     }
 
-    private fun show(message: String, isError: Boolean) =
+    private fun show(message: String, isError: Boolean) {
+        feedbackJob?.cancel()
         _state.update { it.copy(feedback = Feedback(message, isError)) }
+        feedbackJob = viewModelScope.launch {
+            delay(3_000)
+            _state.update { it.copy(feedback = null) }
+        }
+    }
 
     companion object {
         /** Grace period before a -12 ans add is actually sent, during which it can be undone. */

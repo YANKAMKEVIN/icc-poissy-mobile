@@ -43,28 +43,36 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PassengerScreen(viewModel: PassengerViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    
     PollingEffect(viewModel::startPolling, viewModel::stopPolling)
     var selectedStationId by remember { mutableStateOf<Int?>(null) }
 
-    androidx.compose.animation.AnimatedContent(
-        targetState = state,
-        transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }
-    ) { s ->
-        when (s) {
-            UiState.Loading -> PassengerLoadingScreen()
-            is UiState.Error -> ErrorState(s.message, onRetry = viewModel::refresh)
-            UiState.Empty -> Unit
-            is UiState.Content -> {
-                val feed = s.data
-                val selected = selectedStationId?.let { id -> feed.stations.firstOrNull { it.stationId == id } }
-                if (selected != null) {
-                    // Live: the feed keeps polling, so the bus keeps moving on the detail screen.
-                    StationDetailScreen(feed, selected, onBack = { selectedStationId = null })
-                } else {
-                    FeedContent(feed, onStationClick = { selectedStationId = it.stationId })
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { viewModel.refresh() },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        androidx.compose.animation.AnimatedContent(
+            targetState = state,
+            transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }
+        ) { s ->
+            when (s) {
+                UiState.Loading -> PassengerLoadingScreen()
+                is UiState.Error -> ErrorState(s.message, onRetry = viewModel::refresh)
+                UiState.Empty -> Unit
+                is UiState.Content -> {
+                    val feed = s.data
+                    val selected = selectedStationId?.let { id -> feed.stations.firstOrNull { it.stationId == id } }
+                    if (selected != null) {
+                        StationDetailScreen(feed, selected, onBack = { selectedStationId = null })
+                    } else {
+                        FeedContent(feed, onStationClick = { selectedStationId = it.stationId })
+                    }
                 }
             }
         }

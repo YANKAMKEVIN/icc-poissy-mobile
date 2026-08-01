@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,6 +64,7 @@ fun WeekPickerScreen(
 }
 
 /** Step 2: the cultes of the chosen week. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeekServicesScreen(
     week: WeekGroup,
@@ -74,30 +79,38 @@ fun WeekServicesScreen(
 ) {
     val summary by summaryViewModel.summary.collectAsStateWithLifecycle()
     val counts by summaryViewModel.counts.collectAsStateWithLifecycle()
+    val refreshing by summaryViewModel.loading.collectAsStateWithLifecycle()
 
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) { Text("← Semaines") }
-            Text(week.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp))
-        }
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            summary?.let { item { WeekSummaryCard(it) } }
-            items(week.services) { service ->
-                ServiceCard(
-                    service = service,
-                    isClosest = service.id == closestId,
-                    present = counts[service.id],
-                    canCheckIn = canCheckIn,
-                    canMonitor = canMonitor,
-                    onCheckIn = { onCheckIn(service) },
-                    onMonitor = { onMonitor(service) }
-                )
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { summaryViewModel.refresh() },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onBack) { Text("← Semaines") }
+                Text(week.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+            }
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                summary?.let { item { WeekSummaryCard(it) } }
+                items(week.services, key = { it.id }) { service ->
+                    ServiceCard(
+                        service = service,
+                        isClosest = service.id == closestId,
+                        present = counts[service.id],
+                        canCheckIn = canCheckIn,
+                        canMonitor = canMonitor,
+                        onCheckIn = { onCheckIn(service) },
+                        onMonitor = { onMonitor(service) },
+                        modifier = Modifier.animateItem()
+                    )
+                }
             }
         }
     }
@@ -138,14 +151,16 @@ private fun ServiceCard(
     canCheckIn: Boolean,
     canMonitor: Boolean,
     onCheckIn: () -> Unit,
-    onMonitor: () -> Unit
+    onMonitor: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val blue = com.kevin.icc.ui.theme.IccColors.Blue
     val onCard = if (isClosest) Color.White else MaterialTheme.colorScheme.onSurface
     val subColor = if (isClosest) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
-        Modifier.fillMaxWidth()
+        modifier
+            .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(if (isClosest) blue else MaterialTheme.colorScheme.surface)
             .padding(16.dp)
