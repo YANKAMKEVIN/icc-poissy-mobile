@@ -1,0 +1,175 @@
+package com.kevin.icc.ui.attendance
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kevin.icc.domain.model.Monitoring
+import com.kevin.icc.domain.model.Service
+import com.kevin.icc.ui.components.AnimatedNumber
+import com.kevin.icc.ui.components.AttendanceGauge
+import com.kevin.icc.ui.components.ErrorState
+import com.kevin.icc.ui.components.IconStatTile
+import com.kevin.icc.ui.components.shimmer
+import com.kevin.icc.ui.components.PollingEffect
+import com.kevin.icc.ui.components.StatAccents
+import com.kevin.icc.ui.components.UiState
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun MonitoringScreen(
+    service: Service,
+    onBack: () -> Unit,
+    viewModel: MonitoringViewModel = koinViewModel(key = "monitoring_${service.id}") { parametersOf(service.id) }
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val timeline by viewModel.timeline.collectAsStateWithLifecycle()
+    PollingEffect(viewModel::startPolling, viewModel::stopPolling)
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("← Cultes") }
+            Text(service.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp))
+        }
+        
+        androidx.compose.animation.AnimatedContent(
+            targetState = state,
+            transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }
+        ) { s ->
+            when (s) {
+                UiState.Loading -> MonitoringLoadingScreen()
+                is UiState.Error -> ErrorState(s.message, onRetry = viewModel::refresh)
+                is UiState.Content -> Dashboard(s.data, timeline)
+                UiState.Empty -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonitoringLoadingScreen() {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(14.dp)).shimmer())
+            Box(Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(14.dp)).shimmer())
+        }
+        Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp)).shimmer())
+        Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(14.dp)).shimmer())
+    }
+}
+
+@Composable
+private fun Dashboard(m: Monitoring, timeline: TimelineState) {
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconStatTile("👥", m.total.toString(), "Total", StatAccents.Navy, Modifier.weight(1f))
+                IconStatTile("📊", m.pct?.let { "$it %" } ?: "—", "Remplissage", StatAccents.Blue, Modifier.weight(1f))
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Jauge de remplissage", style = MaterialTheme.typography.titleSmall)
+                    AttendanceGauge(present = m.total, capacity = m.capacity)
+                }
+            }
+        }
+        item { AffluenceGraphCard(timeline) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconStatTile("🧑", m.adults.toString(), "Adultes", StatAccents.Navy, Modifier.weight(1f))
+                IconStatTile("🧒", m.children.toString(), "Enfants", StatAccents.Orange, Modifier.weight(1f))
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconStatTile("⚡", m.recent.toString(), "Récents (10 min)", StatAccents.Green, Modifier.weight(1f))
+                IconStatTile("⭐", m.firstVisit.toString(), "1res visites", StatAccents.Violet, Modifier.weight(1f))
+            }
+        }
+        if (m.recentScans.isNotEmpty()) {
+            item {
+                Text("Derniers pointages", style = MaterialTheme.typography.titleMedium)
+            }
+            items(m.recentScans) { scan ->
+                ListItem(
+                    headlineContent = { Text(scan.name) },
+                    trailingContent = { scan.time?.let { Text(it) } }
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AffluenceGraphCard(timeline: TimelineState) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Affluence dans le temps", style = MaterialTheme.typography.titleMedium)
+            when (timeline) {
+                TimelineState.Loading -> Text(
+                    "Chargement…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TimelineState.Unavailable -> Text(
+                    "Graphe indisponible : nécessite l'endpoint serveur " +
+                        "GET /attendance/{id}/timeline (à ajouter côté back).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                is TimelineState.Ready ->
+                    if (timeline.buckets.isEmpty()) {
+                        Text(
+                            "Aucune arrivée enregistrée pour l'instant.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        ArrivalChart(timeline.buckets)
+                    }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

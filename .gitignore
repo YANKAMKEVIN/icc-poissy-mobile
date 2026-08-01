@@ -1,0 +1,48 @@
+# --- Gradle / build ---
+.gradle/
+build/
+**/build/
+.kotlin/
+*.klib
+
+# --- Local / machine config (never commit) ---
+local.properties
+*.local
+
+# --- IntelliJ IDEA / Android Studio ---
+.idea/
+*.iml
+captures/
+
+# --- Android ---
+*.apk
+*.aab
+*.ap_
+*.dex
+*.keystore
+!debug.keystore
+
+# --- Xcode / iOS ---
+xcuserdata/
+**/xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+**/DerivedData/
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# --- CocoaPods / SwiftPM (if ever used) ---
+Pods/
+.swiftpm/
+
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# --- Misc ---
+*.log

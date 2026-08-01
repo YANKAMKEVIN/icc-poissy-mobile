@@ -1,0 +1,160 @@
+package com.kevin.icc.ui.navette.driver
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kevin.icc.domain.model.ShuttleDirection
+import com.kevin.icc.domain.model.ShuttlePhase
+import com.kevin.icc.ui.components.IconOptionCard
+import com.kevin.icc.ui.components.SelectedStyle
+import com.kevin.icc.ui.theme.IccColors
+import org.koin.compose.viewmodel.koinViewModel
+
+@Composable
+fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    com.kevin.icc.ui.components.PollingEffect(viewModel::onResume) {}
+
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        // GARE DE SERVICE
+        Section("GARE DE SERVICE") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconOptionCard("", "Gare de Poissy", state.stationId == 1, { viewModel.setStation(1) },
+                    Modifier.weight(1f), enabled = !state.active,
+                    iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 20) })
+                IconOptionCard("", "Gare d'Achères-Ville", state.stationId == 2, { viewModel.setStation(2) },
+                    Modifier.weight(1f), enabled = !state.active,
+                    iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 20) })
+            }
+        }
+
+        // PHASE DU SERVICE
+        Section("PHASE DU SERVICE") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconOptionCard("", "Matin", state.phase == ShuttlePhase.Morning, { viewModel.setPhase(ShuttlePhase.Morning) },
+                    Modifier.weight(1f), enabled = !state.active, vertical = true, selectedStyle = SelectedStyle.Blue,
+                    iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Sunrise, tint) })
+                IconOptionCard("", "Inter-culte", state.phase == ShuttlePhase.InterService, { viewModel.setPhase(ShuttlePhase.InterService) },
+                    Modifier.weight(1f), enabled = !state.active, vertical = true, selectedStyle = SelectedStyle.Blue,
+                    iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Midday, tint) })
+                IconOptionCard("", "Fin de culte", state.phase == ShuttlePhase.AfterService, { viewModel.setPhase(ShuttlePhase.AfterService) },
+                    Modifier.weight(1f), enabled = !state.active, vertical = true, selectedStyle = SelectedStyle.Blue,
+                    iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Sunset, tint) })
+            }
+        }
+
+        // DESTINATION
+        Section("DESTINATION — mettre à jour à chaque trajet") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    IconOptionCard("", "Je vais à\nl'Église", state.direction == ShuttleDirection.StationToChurch,
+                        { viewModel.setDirection(ShuttleDirection.StationToChurch) }, Modifier.weight(1f), enabled = !state.active, vertical = true,
+                        iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Church, tint, sizeDp = 28) })
+                    IconOptionCard("", "Je vais à\nla Gare", state.direction == ShuttleDirection.ChurchToStation,
+                        { viewModel.setDirection(ShuttleDirection.ChurchToStation) }, Modifier.weight(1f), enabled = !state.active, vertical = true,
+                        iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 28) })
+                }
+                IconOptionCard("", "En attente", state.direction == ShuttleDirection.Waiting,
+                    { viewModel.setDirection(ShuttleDirection.Waiting) }, Modifier.fillMaxWidth(), enabled = !state.active,
+                    iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Pause, tint, sizeDp = 20) })
+            }
+        }
+
+        // Messages
+        if (state.needsPermission) StatusMsg("Autorisation de localisation requise pour démarrer le service.", MaterialTheme.colorScheme.error)
+        if (state.locationDisabled) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusMsg("La localisation du téléphone est désactivée. Sans elle, votre navette reste invisible pour les passagers.", MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = viewModel::openSettings) { Text("Activer la localisation") }
+            }
+        }
+        if (state.awaitingFirstFix) StatusPill("● En attente de la première position GPS…", Color(0xFF0F3D2E), IccColors.Blue)
+        if (state.noFixWarning) StatusMsg("⚠ Aucune position GPS reçue. Vérifiez la localisation et sortez à l'extérieur.", MaterialTheme.colorScheme.error)
+        if (state.error != null) StatusMsg(state.error!!, MaterialTheme.colorScheme.error)
+
+        if (!state.active && !state.locationDisabled && !state.needsPermission) {
+            StatusPill("● Prêt — choisissez les options puis Démarrer.", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        // Live status (ETA) once position is sent
+        state.status?.let { status ->
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFE7F4EC)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("✅ Position envoyée — navette visible par les passagers", color = Color(0xFF1E7A46), style = MaterialTheme.typography.bodyMedium)
+                status.etaSeconds?.let {
+                    Text("ETA — DESTINATION ACTUELLE", color = Color(0xFF1E7A46), style = MaterialTheme.typography.labelMedium)
+                    Text("${it / 60} min", color = Color(0xFF14532D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                }
+                status.distanceMeters?.let { Text("${it / 1000.0} km", color = Color(0xFF14532D)) }
+            }
+        }
+
+        // CTA
+        if (!state.active) {
+            Button(
+                onClick = viewModel::startService,
+                enabled = !state.starting,
+                colors = ButtonDefaults.buttonColors(containerColor = IccColors.Navy, contentColor = IccColors.OnNavy),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            ) { Text("▶  Démarrer la navette", fontWeight = FontWeight.Bold) }
+        } else {
+            Button(
+                onClick = viewModel::stopService,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E)),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            ) { Text("Terminer le service", fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        content()
+    }
+}
+
+@Composable
+private fun StatusMsg(text: String, color: Color) {
+    Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun StatusPill(text: String, bg: Color, fg: Color) {
+    Text(
+        text,
+        color = fg,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg).padding(14.dp)
+    )
+}

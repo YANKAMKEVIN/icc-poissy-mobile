@@ -1,0 +1,200 @@
+package com.kevin.icc.ui.attendance
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.kevin.icc.core.platform.HapticFeedback
+import com.kevin.icc.data.api.userMessage
+import com.kevin.icc.data.offline.ScanQueue
+import com.kevin.icc.data.repository.AttendanceRepository
+import com.kevin.icc.domain.model.Gender
+import com.kevin.icc.domain.model.IccApiException
+import com.kevin.icc.domain.model.ScanResult
+import com.kevin.icc.domain.model.UserSummary
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+data class Feedback(val message: String, val isError: Boolean)
+
+data class CheckInUiState(
+    val serviceId: Int,
+    val count: Int = 0,
+    val query: String = "",
+    val results: List<UserSummary> = emptyList(),
+    val searching: Boolean = false,
+    val feedback: Feedback? = null,
+    val pendingCount: Int = 0,
+    /** A -12 ans add is within its undo window and can still be cancelled before it reaches the server. */
+    val canUndoChild: Boolean = false
+)
+
+class CheckInViewModel(
+    private val serviceId: Int,
+    private val attendance: AttendanceRepository,
+    private val scanQueue: ScanQueue,
+    private val haptic: HapticFeedback
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(CheckInUiState(serviceId))
+    val state: StateFlow<CheckInUiState> = _state.asStateFlow()
+
+    private var countJob: Job? = null
+
+    // Displayed count = server truth + optimistic -12 ans not yet committed.
+    private var serverCount = 0
+    private var pendingChild = 0
+    private val childJobs = ArrayDeque<Job>()
+    private fun displayed() = serverCount + pendingChild
+
+    init {
+        // The pending-scans badge tracks a local flow — always safe to observe.
+        viewModelScope.launch {
+            scanQueue.pending.collect { pending ->
+                _state.update { it.copy(pendingCount = pending.size) }
+            }
+        }
+    }
+
+    /** Auto-refresh the present count while visible, so parallel ushers see the total rise live. */
+    fun startPolling() {
+        if (countJob?.isActive == true) return
+        countJob = viewModelScope.launch {
+            while (isActive) {
+                refreshCountOnce()
+                delay(15_000)
+            }
+        }
+    }
+
+    fun stopPolling() {
+        countJob?.cancel()
+        countJob = null
+    }
+
+    fun refreshCount() {
+        viewModelScope.launch { refreshCountOnce() }
+    }
+
+    private suspend fun refreshCountOnce() {
+        runCatching { attendance.count(serviceId) }
+            .onSuccess { c -> serverCount = c; _state.update { it.copy(count = displayed()) } }
+    }
+
+    /** Scan a badge; offline scans are queued, errors surfaced. */
+    fun onBadgeScanned(token: String) {
+        viewModelScope.launch {
+            scanQueue.submit(token, serviceId)
+                .onSuccess {
+                    haptic.success()
+                    show("Présence enregistrée", isError = false)
+                    refreshCount()
+                }
+                .onFailure { e ->
+                    val error = (e as? IccApiException)?.error
+                    if (error?.kind == com.kevin.icc.domain.model.ApiError.Kind.Conflict) haptic.warning()
+                    else haptic.error()
+                    show(error?.userMessage() ?: "Scan refusé", isError = true)
+                }
+        }
+    }
+
+    fun onQueryChange(value: String) {
+        _state.update { it.copy(query = value) }
+        if (value.trim().length < AttendanceRepository.MIN_QUERY) {
+            _state.update { it.copy(results = emptyList()) }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(searching = true) }
+            runCatching { attendance.search(value) }
+                .onSuccess { r -> _state.update { it.copy(results = r, searching = false) } }
+                .onFailure { _state.update { it.copy(searching = false) } }
+        }
+    }
+
+    fun checkInMember(member: UserSummary) = submitResult {
+        attendance.checkInMember(member.id, serviceId)
+    }
+
+    fun checkInGuest(firstname: String, lastname: String, gender: Gender?, firstVisit: Boolean) = submitResult {
+        attendance.checkInGuest(serviceId, firstname, lastname, gender, firstVisit)
+    }
+
+    /**
+     * -12 ans quick-add with an undo window: the count rises immediately, but the server POST is
+     * deferred by [UNDO_WINDOW_MS]. Tapping "Annuler" before it fires cancels it entirely, so a
+     * mis-tap never reaches the server. The VM is retained at Activity scope, so deferred commits
+     * still complete after leaving the screen.
+     */
+    fun checkInChild() {
+        pendingChild += 1
+        _state.update { it.copy(count = displayed(), canUndoChild = true) }
+        val job = viewModelScope.launch {
+            delay(UNDO_WINDOW_MS)
+            commitOneChild()
+        }
+        childJobs.addLast(job)
+    }
+
+    private suspend fun commitOneChild() {
+        try {
+            attendance.checkInChild(serviceId)
+            serverCount += 1
+        } catch (e: IccApiException) {
+            _state.update { it.copy(feedback = Feedback(e.error.userMessage(), isError = true)) }
+        } finally {
+            pendingChild = (pendingChild - 1).coerceAtLeast(0)
+            childJobs.removeFirstOrNull()
+            _state.update { it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty()) }
+        }
+    }
+
+    /** Cancel the most recent, not-yet-sent -12 ans add. */
+    fun undoLastChild() {
+        val job = childJobs.removeLastOrNull() ?: return
+        job.cancel()
+        pendingChild = (pendingChild - 1).coerceAtLeast(0)
+        _state.update {
+            it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty(),
+                feedback = Feedback("−12 ans retiré", isError = false))
+        }
+    }
+
+    fun retryPending() { viewModelScope.launch { scanQueue.replay(); refreshCount() } }
+
+    fun dismissFeedback() = _state.update { it.copy(feedback = null) }
+
+    private fun submitResult(block: suspend () -> ScanResult) {
+        viewModelScope.launch {
+            try {
+                val result = block()
+                val name = result.user ?: "Membre"
+                if (result.alreadyPresent) {
+                    haptic.warning()
+                    show("$name déjà présent", isError = false)
+                } else {
+                    haptic.success()
+                    show("$name enregistré", isError = false)
+                }
+                _state.update { it.copy(query = "", results = emptyList()) }
+                refreshCount()
+            } catch (e: IccApiException) {
+                haptic.error()
+                show(e.error.userMessage(), isError = true)
+            }
+        }
+    }
+
+    private fun show(message: String, isError: Boolean) =
+        _state.update { it.copy(feedback = Feedback(message, isError)) }
+
+    companion object {
+        /** Grace period before a -12 ans add is actually sent, during which it can be undone. */
+        private const val UNDO_WINDOW_MS = 4_000L
+    }
+}

@@ -1,0 +1,90 @@
+package com.kevin.icc.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+private val Green = Color(0xFF22C55E)
+private val Orange = Color(0xFFF59E0B)
+private val Red = Color(0xFFEF4444)
+
+/** Fill color for an attendance ratio, matching the admin gauges (green → orange → red). */
+fun gaugeColor(ratio: Float): Color = when {
+    ratio >= 0.9f -> Red
+    ratio >= 0.7f -> Orange
+    else -> Green
+}
+
+/**
+ * Attendance gauge like the admin's: a dark count badge, a colored fill bar, and the `present/cap`
+ * ratio. When capacity is unknown, only the count badge is shown.
+ */
+@Composable
+fun AttendanceGauge(
+    present: Int,
+    capacity: Int?,
+    modifier: Modifier = Modifier
+) {
+    val cap = capacity?.takeIf { it > 0 }
+    val ratio = if (cap != null) (present.toFloat() / cap).coerceIn(0f, 1f) else 0f
+    
+    val animatedRatio by animateFloatAsState(
+        targetValue = ratio,
+        animationSpec = tween(durationMillis = 800)
+    )
+
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        CountBadge(present)
+        if (cap != null) {
+            LinearProgressIndicator(
+                progress = { animatedRatio },
+                color = gaugeColor(animatedRatio),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp))
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AnimatedNumber(present, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "/$cap",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountBadge(count: Int) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.primary)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(
+            count.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimary
+        )
+    }
+}

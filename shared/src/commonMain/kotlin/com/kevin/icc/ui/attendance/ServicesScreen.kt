@@ -1,0 +1,186 @@
+package com.kevin.icc.ui.attendance
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kevin.icc.domain.model.Service
+import com.kevin.icc.domain.model.WeekGroup
+import com.kevin.icc.domain.model.WeekSummary
+import com.kevin.icc.ui.components.AttendanceGauge
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+
+/** Step 1: pick a week. */
+@Composable
+fun WeekPickerScreen(
+    weeks: List<WeekGroup>,
+    onWeekSelected: (WeekGroup) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { Text("Choisir une semaine", style = MaterialTheme.typography.titleMedium) }
+        items(weeks) { week ->
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onWeekSelected(week) }
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(week.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "${week.services.size} culte(s)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Step 2: the cultes of the chosen week. */
+@Composable
+fun WeekServicesScreen(
+    week: WeekGroup,
+    closestId: Int?,
+    canCheckIn: Boolean,
+    canMonitor: Boolean,
+    onCheckIn: (Service) -> Unit,
+    onMonitor: (Service) -> Unit,
+    onBack: () -> Unit,
+    summaryViewModel: WeekSummaryViewModel =
+        koinViewModel(key = "weeksum_${week.weekStartIso}") { parametersOf(week.services) }
+) {
+    val summary by summaryViewModel.summary.collectAsStateWithLifecycle()
+    val counts by summaryViewModel.counts.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) { Text("← Semaines") }
+            Text(week.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp))
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            summary?.let { item { WeekSummaryCard(it) } }
+            items(week.services) { service ->
+                ServiceCard(
+                    service = service,
+                    isClosest = service.id == closestId,
+                    present = counts[service.id],
+                    canCheckIn = canCheckIn,
+                    canMonitor = canMonitor,
+                    onCheckIn = { onCheckIn(service) },
+                    onMonitor = { onMonitor(service) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekSummaryCard(summary: WeekSummary) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                SummaryFigure("2 premiers cultes", summary.twoFirstCultesTotal, Modifier.weight(1f))
+                SummaryFigure("Total semaine", summary.weekTotalCumulative, Modifier.weight(1f))
+            }
+            if (!summary.distinctAvailable) {
+                Text(
+                    "Cumulé : une personne présente à 2 cultes compte 2×.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryFigure(label: String, value: Int, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(value.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ServiceCard(
+    service: Service,
+    isClosest: Boolean,
+    present: Int?,
+    canCheckIn: Boolean,
+    canMonitor: Boolean,
+    onCheckIn: () -> Unit,
+    onMonitor: () -> Unit
+) {
+    val blue = com.kevin.icc.ui.theme.IccColors.Blue
+    val onCard = if (isClosest) Color.White else MaterialTheme.colorScheme.onSurface
+    val subColor = if (isClosest) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Box(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isClosest) blue else MaterialTheme.colorScheme.surface)
+            .padding(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(service.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = onCard)
+                if (isClosest) ProchainBadge()
+            }
+            Text(
+                listOfNotNull(service.date, service.time, service.location).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = subColor
+            )
+            if (present != null && !isClosest) {
+                AttendanceGauge(present = present, capacity = service.capacity)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (canCheckIn) Text("Pointer", color = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onCheckIn))
+                if (canMonitor) Text("Suivi", color = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onMonitor))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProchainBadge() {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.White.copy(alpha = 0.25f))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    ) {
+        Text("PROCHAIN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+    }
+}

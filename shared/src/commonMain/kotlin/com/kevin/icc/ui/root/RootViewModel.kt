@@ -1,0 +1,103 @@
+package com.kevin.icc.ui.root
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.kevin.icc.core.error.GlobalErrorBus
+import com.kevin.icc.core.platform.ConnectivityObserver
+import com.kevin.icc.data.offline.ScanQueue
+import com.kevin.icc.data.repository.AuthRepository
+import com.kevin.icc.domain.model.ApiError
+import com.kevin.icc.domain.model.AuthSession
+import io.github.aakira.napier.Napier
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+sealed interface RootState {
+    data object Restoring : RootState
+    data object LoggedOut : RootState
+    data class LoggedIn(val session: AuthSession) : RootState
+}
+
+class RootViewModel(
+    private val authRepository: AuthRepository,
+    private val errorBus: GlobalErrorBus,
+    private val connectivity: ConnectivityObserver,
+    private val scanQueue: ScanQueue
+) : ViewModel() {
+
+    private val _state = MutableStateFlow<RootState>(RootState.Restoring)
+    val state: StateFlow<RootState> = _state.asStateFlow()
+
+    private val _globalError = MutableStateFlow<ApiError?>(null)
+    val globalError: StateFlow<ApiError?> = _globalError.asStateFlow()
+    
+    val isConnected: StateFlow<Boolean> = connectivity.isConnected
+    val pendingScans: StateFlow<Int> = MutableStateFlow(0).apply {
+        viewModelScope.launch {
+            scanQueue.pending.collect { value = it.size }
+        }
+    }
+
+    init {
+        restore()
+        observeSessionExpiry()
+        observeGlobalErrors()
+    }
+
+    private fun observeGlobalErrors() {
+        viewModelScope.launch {
+            errorBus.errors.collect { error ->
+                if (error.kind == ApiError.Kind.Unauthorized) {
+                    logout()
+                } else {
+                    _globalError.value = error
+                }
+            }
+        }
+    }
+
+    fun dismissGlobalError() {
+        _globalError.value = null
+    }
+
+    /** If the live session is cleared while logged in (failed refresh), route back to login. */
+    private fun observeSessionExpiry() {
+        viewModelScope.launch {
+            authRepository.sessionFlow.collect { session ->
+                if (session == null && _state.value is RootState.LoggedIn) {
+                    _state.value = RootState.LoggedOut
+                }
+            }
+        }
+    }
+
+    private fun restore() {
+        val restored = authRepository.restoreSession()
+        if (restored == null) {
+            _state.value = RootState.LoggedOut
+            return
+        }
+        // Show the app immediately, then refresh capabilities in the background.
+        _state.value = RootState.LoggedIn(restored)
+        viewModelScope.launch {
+            runCatching { authRepository.refreshMe() }
+                .onSuccess { updated -> if (updated != null) _state.value = RootState.LoggedIn(updated) }
+                .onFailure { e ->
+                    Napier.w("refreshMe failed on startup", e, tag = "Root")
+                    // If the session is no longer valid, fall back to login.
+                    if (authRepository.currentSession == null) _state.value = RootState.LoggedOut
+                }
+        }
+    }
+
+    fun onLoggedIn(session: AuthSession) {
+        _state.value = RootState.LoggedIn(session)
+    }
+
+    fun logout() {
+        authRepository.logout()
+        _state.value = RootState.LoggedOut
+    }
+}

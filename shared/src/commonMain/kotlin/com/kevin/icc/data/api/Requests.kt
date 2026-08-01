@@ -1,0 +1,43 @@
+package com.kevin.icc.data.api
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class LoginRequest(val login: String, val password: String)
+
+@Serializable
+data class RefreshRequest(@SerialName("refresh_token") val refreshToken: String)
+
+@Serializable
+data class PositionRequest(
+    val lat: Double,
+    val lng: Double,
+    val stationId: Int? = null,
+    val phase: String? = null,
+    val direction: String? = null
+)
+
+@Serializable
+data class ScanRequest(val token: String, val serviceId: Int)
+
+@Serializable
+data class SearchRequest(val q: String)
+
+@Serializable
+data class ManualRequest(val userId: Int, val serviceId: Int)
+
+@Serializable
+data class GuestRequest(
+    val serviceId: Int,
+    val firstname: String? = null,
+    val lastname: String? = null,
+    val gender: String? = null,
+    val firstVisit: Boolean = false
+)
+
+@Serializable
+data class ChildRequest(val serviceId: Int)
+
+@Serializable
+data class OkResponse(val ok: Boolean = false)

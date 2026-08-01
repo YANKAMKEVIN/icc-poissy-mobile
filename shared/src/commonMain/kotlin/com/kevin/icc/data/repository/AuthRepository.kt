@@ -1,0 +1,56 @@
+package com.kevin.icc.data.repository
+
+import com.kevin.icc.core.session.SessionStore
+import com.kevin.icc.data.api.IccRemoteDataSource
+import com.kevin.icc.domain.model.AuthSession
+
+class AuthRepository(
+    private val remote: IccRemoteDataSource,
+    private val sessionStore: SessionStore
+) {
+    /** Restore a persisted session at startup (no network). */
+    fun restoreSession(): AuthSession? = sessionStore.restore()
+
+    val currentSession: AuthSession? get() = sessionStore.current
+
+    /** Live session; becomes null when a failed token refresh clears it (session expiry). */
+    val sessionFlow get() = sessionStore.session
+
+    /** Login, then fetch /me to get user + capabilities, and persist the full session. */
+    suspend fun login(login: String, password: String): AuthSession {
+        val tokens = remote.login(login, password)
+        // Seed the store so the /me call is authenticated.
+        sessionStore.save(
+            AuthSession(
+                user = com.kevin.icc.domain.model.User(id = -1, username = login),
+                permissions = emptyList(),
+                capabilities = com.kevin.icc.domain.model.Capabilities(),
+                tokens = tokens
+            )
+        )
+        val me = remote.getMe()
+        val session = AuthSession(
+            user = me.user,
+            permissions = me.permissions,
+            capabilities = me.capabilities,
+            tokens = tokens
+        )
+        sessionStore.save(session)
+        return session
+    }
+
+    /** Re-fetch /me for an already-restored session (refreshes capabilities). */
+    suspend fun refreshMe(): AuthSession? {
+        val current = sessionStore.current ?: return null
+        val me = remote.getMe()
+        val updated = current.copy(
+            user = me.user,
+            permissions = me.permissions,
+            capabilities = me.capabilities
+        )
+        sessionStore.save(updated)
+        return updated
+    }
+
+    fun logout() = sessionStore.clear()
+}
