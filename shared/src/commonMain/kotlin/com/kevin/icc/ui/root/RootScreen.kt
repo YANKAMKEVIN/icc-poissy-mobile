@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ScaffoldDefaults
@@ -68,12 +69,7 @@ import com.kevin.icc.ui.navigation.AppTab
 import com.kevin.icc.ui.navigation.availableTabs
 import com.kevin.icc.ui.theme.IccColors
 import iccmobile.shared.generated.resources.Res
-import iccmobile.shared.generated.resources.nav_attendance
-import iccmobile.shared.generated.resources.nav_drive_title
-import iccmobile.shared.generated.resources.nav_logout
-import iccmobile.shared.generated.resources.nav_shuttle
-import iccmobile.shared.generated.resources.nav_stats_title
-import iccmobile.shared.generated.resources.nav_supervision_title
+import iccmobile.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -90,6 +86,26 @@ fun RootScreen(
     // Check-in is a full-screen (scan) experience: hide the app bar + tab bar while it's open.
     var immersive by remember { mutableStateOf(false) }
     val pendingScans by viewModel.pendingScans.collectAsStateWithLifecycle()
+    
+    var showLogoutConfirm by remember { mutableStateOf(false) }
+
+    if (showLogoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirm = false },
+            title = { Text(stringResource(Res.string.action_logout_confirm_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(Res.string.action_logout_confirm_desc)) },
+            confirmButton = {
+                TextButton(onClick = onLogout) {
+                    Text(stringResource(Res.string.action_confirm), color = Color.Red, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirm = false }) {
+                    Text(stringResource(Res.string.action_cancel))
+                }
+            }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -126,7 +142,7 @@ fun RootScreen(
                         }
                     },
                     actions = {
-                        TextButton(onClick = onLogout) {
+                        TextButton(onClick = { showLogoutConfirm = true }) {
                             Text(stringResource(Res.string.nav_logout), color = IccColors.Blue, fontWeight = FontWeight.Bold)
                         }
                     },
