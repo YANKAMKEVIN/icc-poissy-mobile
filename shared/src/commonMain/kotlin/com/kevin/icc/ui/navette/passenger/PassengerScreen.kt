@@ -42,6 +42,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +53,8 @@ fun PassengerScreen(viewModel: PassengerViewModel = koinViewModel()) {
     
     PollingEffect(viewModel::startPolling, viewModel::stopPolling)
     var selectedStationId by remember { mutableStateOf<Int?>(null) }
+    
+    val scrollState = rememberLazyListState()
 
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing,
@@ -71,7 +75,7 @@ fun PassengerScreen(viewModel: PassengerViewModel = koinViewModel()) {
                     if (selected != null) {
                         StationDetailScreen(feed, selected, onBack = { selectedStationId = null })
                     } else {
-                        FeedContent(feed, onStationClick = { selectedStationId = it.stationId })
+                        FeedContent(feed, scrollState, onStationClick = { selectedStationId = it.stationId })
                     }
                 }
             }
@@ -90,9 +94,14 @@ private fun PassengerLoadingScreen() {
 }
 
 @Composable
-private fun FeedContent(feed: PassengerFeed, onStationClick: (StationWait) -> Unit) {
+private fun FeedContent(
+    feed: PassengerFeed, 
+    scrollState: androidx.compose.foundation.lazy.LazyListState, 
+    onStationClick: (StationWait) -> Unit
+) {
     LazyColumn(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
+        state = scrollState,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Text("Temps d'attente", style = MaterialTheme.typography.titleMedium) }

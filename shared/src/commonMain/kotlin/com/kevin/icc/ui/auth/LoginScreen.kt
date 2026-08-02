@@ -1,5 +1,11 @@
 package com.kevin.icc.ui.auth
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.height
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import com.kevin.icc.ui.components.TestTags
 
@@ -75,10 +82,36 @@ fun LoginScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val infiniteTransition = rememberInfiniteTransition(label = "LogoAnim")
+                val logoScale by infiniteTransition.animateFloat(
+                    initialValue = 1f,
+                    targetValue = if (state.submitting) 1.1f else 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "Scale"
+                )
+                val logoAlpha by infiniteTransition.animateFloat(
+                    initialValue = 1f,
+                    targetValue = if (state.submitting) 0.7f else 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "Alpha"
+                )
+
                 Image(
                     imageVector = rememberIccLogo(monogram = MaterialTheme.colorScheme.onBackground),
                     contentDescription = "ICC Poissy",
-                    modifier = Modifier.size(148.dp)
+                    modifier = Modifier
+                        .size(148.dp)
+                        .graphicsLayer {
+                            scaleX = logoScale
+                            scaleY = logoScale
+                            alpha = logoAlpha
+                        }
                 )
                 Text(
                     "POISSY",

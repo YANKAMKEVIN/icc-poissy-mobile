@@ -22,6 +22,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin.icc.domain.model.Monitoring
 import com.kevin.icc.domain.model.Service
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import com.kevin.icc.ui.components.AnimatedNumber
 import com.kevin.icc.ui.components.AttendanceGauge
 import com.kevin.icc.ui.components.ErrorState
@@ -50,23 +54,32 @@ fun MonitoringScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val timeline by viewModel.timeline.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    
     PollingEffect(viewModel::startPolling, viewModel::stopPolling)
 
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← Cultes") }
-            Text(service.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp))
-        }
-        
-        androidx.compose.animation.AnimatedContent(
-            targetState = state,
-            transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }
-        ) { s ->
-            when (s) {
-                UiState.Loading -> MonitoringLoadingScreen()
-                is UiState.Error -> ErrorState(s.message, onRetry = viewModel::refresh)
-                is UiState.Content -> Dashboard(s.data, timeline)
-                UiState.Empty -> Unit
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { viewModel.refresh() },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("← Cultes") }
+                Text(service.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp))
+            }
+            
+            androidx.compose.animation.AnimatedContent(
+                targetState = state,
+                transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() },
+                label = "monitoring"
+            ) { s ->
+                when (s) {
+                    UiState.Loading -> MonitoringLoadingScreen()
+                    is UiState.Error -> ErrorState(s.message, onRetry = viewModel::refresh)
+                    is UiState.Content -> Dashboard(s.data, timeline)
+                    UiState.Empty -> Unit
+                }
             }
         }
     }
@@ -86,8 +99,16 @@ private fun MonitoringLoadingScreen() {
 
 @Composable
 private fun Dashboard(m: Monitoring, timeline: TimelineState) {
+    val scrollState = rememberLazyListState()
+    
+    // Auto-scroll to top when service changes (if the same VM is reused)
+    LaunchedEffect(m.service.id) {
+        scrollState.animateScrollToItem(0)
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
+        state = scrollState,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

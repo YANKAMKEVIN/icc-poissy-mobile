@@ -42,6 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import com.kevin.icc.core.platform.QrScannerView
 import com.kevin.icc.domain.model.Gender
 import com.kevin.icc.domain.model.Service
@@ -261,13 +265,36 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
     var lastname by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf<Gender?>(null) }
     var firstVisit by remember { mutableStateOf(false) }
+    
+    val focusManager = LocalFocusManager.current
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), 
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Text("Enregistrer un invité", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Prénom et nom optionnels", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(firstname, { firstname = it }, label = { Text("Prénom (optionnel)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(lastname, { lastname = it }, label = { Text("Nom (optionnel)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            
+            OutlinedTextField(
+                value = firstname, 
+                onValueChange = { firstname = it }, 
+                label = { Text("Prénom (optionnel)") }, 
+                singleLine = true, 
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) })
+            )
+            
+            OutlinedTextField(
+                value = lastname, 
+                onValueChange = { lastname = it }, 
+                label = { Text("Nom (optionnel)") }, 
+                singleLine = true, 
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 com.kevin.icc.ui.components.IconOptionCard("♂", "Homme", gender == Gender.Male, { gender = Gender.Male }, Modifier.weight(1f))
                 com.kevin.icc.ui.components.IconOptionCard("♀", "Femme", gender == Gender.Female, { gender = Gender.Female }, Modifier.weight(1f))

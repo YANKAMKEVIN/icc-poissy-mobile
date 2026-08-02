@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kevin.icc.core.platform.KeepScreenOn
 import com.kevin.icc.domain.model.ShuttleDirection
 import com.kevin.icc.domain.model.ShuttlePhase
 import com.kevin.icc.ui.components.IconOptionCard
@@ -33,6 +34,11 @@ import org.koin.compose.viewmodel.koinViewModel
 fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     com.kevin.icc.ui.components.PollingEffect(viewModel::onResume) {}
+    
+    // Prevent the screen from sleeping while driving
+    if (state.active) {
+        KeepScreenOn()
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
