@@ -69,6 +69,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextAlign
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
 private val Dim = Color(0xFF8E8E93)
 
 @Composable
@@ -96,7 +98,7 @@ fun CheckInScreen(
         Column(Modifier.fillMaxSize()) {
             // Header
             Row(
-                Modifier.fillMaxWidth().padding(12.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
