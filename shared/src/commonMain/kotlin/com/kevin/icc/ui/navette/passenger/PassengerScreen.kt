@@ -25,6 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import com.kevin.icc.data.repository.PassengerFeed
 import com.kevin.icc.data.repository.StationWait
 import com.kevin.icc.domain.model.GeoPoint
@@ -160,14 +164,17 @@ private fun StationDetailScreen(feed: PassengerFeed, station: StationWait, onBac
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) { Text("← Retour") }
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+            }
             Text(
                 stationLabel(feed, station.stationId),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 4.dp)
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(start = 8.dp)
             )
         }
 

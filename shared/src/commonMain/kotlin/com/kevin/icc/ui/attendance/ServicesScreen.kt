@@ -37,6 +37,11 @@ import com.kevin.icc.ui.components.AttendanceGauge
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+
 /** Step 1: pick a week. */
 @Composable
 fun WeekPickerScreen(
@@ -96,13 +101,22 @@ fun WeekServicesScreen(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.fillMaxSize()) {
+            // New, more visible back button header
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onBack) { Text("← Semaines") }
-                Text(week.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                }
+                Text(
+                    week.label, 
+                    style = MaterialTheme.typography.titleMedium, 
+                    fontWeight = FontWeight.Black, 
+                    modifier = Modifier.padding(start = 8.dp)
+                )
             }
+
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 state = scrollState,

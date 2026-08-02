@@ -47,6 +47,8 @@ kotlin {
             implementation(libs.camerax.view)
             implementation(libs.mlkit.barcode)
             implementation(libs.play.services.location)
+            implementation(libs.google.maps)
+            implementation(libs.google.maps.compose)
             implementation(libs.maplibre.android)
         }
         commonMain.dependencies {
