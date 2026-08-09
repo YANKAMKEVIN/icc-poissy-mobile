@@ -74,8 +74,9 @@ fun createIccHttpClient(
                 } catch (t: Throwable) {
                     Napier.w("Refresh failed, clearing session", t, tag = "IccHttp")
                     tokenProvider.clearTokens()
-                    // Emit 401 to GlobalErrorBus so the UI can redirect to login
-                    errorBus.tryEmit(com.kevin.icc.domain.model.ApiError(
+                    // Emit 401 to GlobalErrorBus so the UI can redirect to login.
+                    // Using emit() instead of tryEmit() as we are in a suspend block.
+                    errorBus.emit(com.kevin.icc.domain.model.ApiError(
                         code = 401,
                         message = "Session expirée",
                         kind = com.kevin.icc.domain.model.ApiError.Kind.Unauthorized

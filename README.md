@@ -51,16 +51,23 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
 
 - Auth login → `/me` → session chiffrée persistée ; refresh **rotatif** via le plugin Ktor Auth ; session silencieuse au démarrage.
 - Navigation **pilotée par les capabilities** (onglets Navette / Conduire / Supervision / Affluence).
-- Navette passager (feed temps réel, parsing tolérant du shape inactif `{"active":false}`), conducteur (émission GPS + start/stop), supervision admin (diagnostic santé).
-- Affluence : sélection culte, check-in scan/manuel/invité/enfant, file offline des scans, monitoring live.
+- **Mode Offline & Robustesse** : File d'attente (`ScanQueue`) pour les scans QR. Les scans échoués sur réseau instable sont mis en cache et rejoués automatiquement dès que la connexion revient.
+- **Monitoring Live (Dashboard)** : Écran dédié (via Stats) avec design sombre, agrégation en temps réel des arrivées du jour, compteurs animés et jauges de remplissage par culte.
+- **Affluence & Check-in** : 
+    - Scan QR rapide.
+    - Recherche et pointage manuel des membres.
+    - Quick-add -12 ans avec **fenêtre d'annulation (Undo)** de 4 secondes avant envoi au serveur.
+- Navette passager (feed temps réel avec calcul de distance haversine), conducteur (émission GPS via pont de permission natif), supervision admin (santé de la flotte).
+- UI adaptative : Navigation Material 3 standard sur Android et barre d'onglets **"Liquid Glass"** (UIKitView + Blur) sur iOS.
 - Gestion des **deux formats d'erreur** (401 à plat vs enveloppé).
 
 ## TODO réalisés
 
 1. ✅ **Scanner QR** — Android : CameraX + ML Kit (`QrScanner.android.kt`), avec permission caméra runtime, **testé sur device réel (preview live + analyse QR)**. iOS : AVFoundation + `AVCaptureMetadataOutput` via UIKitView (`QrScanner.ios.kt`, compile-vérifié).
 2. ✅ **GPS conducteur** — Android : FusedLocationProvider en `callbackFlow` + pont de permission (`AndroidPermissions` câblé dans `MainActivity`). iOS : CLLocationManager + delegate (compile-vérifié).
-3. ✅ **Keychain iOS** — `TokenStorage.ios.kt` réécrit en Security framework (`kSecClassGenericPassword`, CoreFoundation), compile-vérifié.
-4. ✅ **Icône de lanceur** — vector drawable `ic_launcher.xml` (glyphe navette), référencé au manifeste.
+3. ✅ **Connectivité** — `ConnectivityObserver` (`expect/actual`) pour piloter le rejeu de la `ScanQueue` et l'affichage de la bannière offline.
+4. ✅ **Keychain iOS** — `TokenStorage.ios.kt` réécrit en Security framework (`kSecClassGenericPassword`, CoreFoundation), compile-verified.
+5. ✅ **Icône de lanceur** — vector drawable `ic_launcher.xml` (glyphe navette), référencé au manifeste.
 
 ## Restant
 

@@ -41,9 +41,9 @@ class RootViewModel(
     }
 
     init {
-        restore()
         observeSessionExpiry()
         observeGlobalErrors()
+        restore()
     }
 
     private fun observeGlobalErrors() {
@@ -74,21 +74,43 @@ class RootViewModel(
     }
 
     private fun restore() {
-        val restored = authRepository.restoreSession()
-        if (restored == null) {
-            _state.value = RootState.LoggedOut
-            return
-        }
-        // Show the app immediately, then refresh capabilities in the background.
-        _state.value = RootState.LoggedIn(restored)
         viewModelScope.launch {
-            runCatching { authRepository.refreshMe() }
-                .onSuccess { updated -> if (updated != null) _state.value = RootState.LoggedIn(updated) }
-                .onFailure { e ->
-                    Napier.w("refreshMe failed on startup", e, tag = "Root")
-                    // If the session is no longer valid, fall back to login.
-                    if (authRepository.currentSession == null) _state.value = RootState.LoggedOut
+            try {
+                // Perform the potentially heavy/blocking disk I/O and decryption off the main thread.
+                val restored = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    authRepository.restoreSession()
                 }
+                
+                if (restored == null) {
+                    _state.value = RootState.LoggedOut
+                    return@launch
+                }
+                
+                // Show the app immediately with cached data, then refresh.
+                _state.value = RootState.LoggedIn(restored)
+                
+                // Refresh the session (this will trigger token refresh if needed).
+                // We use a timeout to ensure we don't stay in a "zombie" state forever if the network is flaky.
+                kotlinx.coroutines.withTimeoutOrNull(10_000) {
+                    runCatching { authRepository.refreshMe() }
+                        .onSuccess { updated -> 
+                            if (updated != null) {
+                                _state.value = RootState.LoggedIn(updated)
+                            }
+                        }
+                        .onFailure { e ->
+                            Napier.w("refreshMe failed on startup", e, tag = "Root")
+                            // If the session was cleared (e.g. 401), sessionFlow observer will handle it.
+                            // Otherwise, if currentSession is null, we must have been logged out.
+                            if (authRepository.currentSession == null) {
+                                _state.value = RootState.LoggedOut
+                            }
+                        }
+                }
+            } catch (e: Exception) {
+                Napier.e("Critical failure during session restore", e, tag = "Root")
+                _state.value = RootState.LoggedOut
+            }
         }
     }
 
