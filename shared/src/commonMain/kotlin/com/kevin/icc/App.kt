@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin.icc.data.api.userMessage
 import com.kevin.icc.di.appModule
 import com.kevin.icc.ui.auth.LoginScreen
+import com.kevin.icc.ui.auth.BiometricLockScreen
 import com.kevin.icc.ui.root.RootScreen
 import com.kevin.icc.ui.root.RootState
 import com.kevin.icc.ui.root.RootViewModel
@@ -81,6 +82,10 @@ fun App() {
                     Box(Modifier.weight(1f)) {
                         when (val s = state) {
                             RootState.Restoring -> com.kevin.icc.ui.components.LoadingState()
+                            RootState.BiometricLocked -> BiometricLockScreen(
+                                onRetry = rootViewModel::unlockWithBiometric,
+                                onLogout = rootViewModel::logout
+                            )
                             RootState.LoggedOut -> LoginScreen(onLoggedIn = rootViewModel::onLoggedIn)
                             is RootState.LoggedIn -> RootScreen(
                                 session = s.session,

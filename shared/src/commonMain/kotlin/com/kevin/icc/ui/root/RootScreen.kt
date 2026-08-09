@@ -74,6 +74,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RootScreen(
@@ -86,6 +89,7 @@ fun RootScreen(
     // Check-in is a full-screen (scan) experience: hide the app bar + tab bar while it's open.
     var immersive by remember { mutableStateOf(false) }
     val pendingScans by viewModel.pendingScans.collectAsStateWithLifecycle()
+    val biometricEnabled by viewModel.isBiometricEnabled.collectAsStateWithLifecycle()
     
     var showLogoutConfirm by remember { mutableStateOf(false) }
 
@@ -93,7 +97,26 @@ fun RootScreen(
         AlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
             title = { Text(stringResource(Res.string.action_logout_confirm_title), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(Res.string.action_logout_confirm_desc)) },
+            text = {
+                Column {
+                    Text(stringResource(Res.string.action_logout_confirm_desc))
+                    Spacer(Modifier.height(24.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { viewModel.toggleBiometric(!biometricEnabled) },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(stringResource(Res.string.settings_biometric_enable), style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = biometricEnabled,
+                            onCheckedChange = { viewModel.toggleBiometric(it) },
+                            colors = SwitchDefaults.colors(checkedThumbColor = IccColors.Blue)
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = onLogout) {
                     Text(stringResource(Res.string.action_confirm), color = Color.Red, fontWeight = FontWeight.Bold)

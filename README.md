@@ -57,6 +57,7 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
     - Scan QR rapide.
     - Recherche et pointage manuel des membres.
     - Quick-add -12 ans avec **fenêtre d'annulation (Undo)** de 4 secondes avant envoi au serveur.
+- **Sécurité** : Authentification biométrique (Empreinte / FaceID) avec fallback PIN/Schéma système pour sécuriser l''accès à la session.
 - Navette passager (feed temps réel avec calcul de distance haversine), conducteur (émission GPS via pont de permission natif), supervision admin (santé de la flotte).
 - UI adaptative : Navigation Material 3 standard sur Android et barre d'onglets **"Liquid Glass"** (UIKitView + Blur) sur iOS.
 - Gestion des **deux formats d'erreur** (401 à plat vs enveloppé).

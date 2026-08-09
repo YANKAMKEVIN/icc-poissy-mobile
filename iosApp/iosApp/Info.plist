@@ -10,5 +10,7 @@
 	<string>La caméra est utilisée pour scanner les badges QR des membres à l'entrée des cultes.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>La position est utilisée en mode conducteur pour suivre la navette en temps réel.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID est utilisé pour déverrouiller l'accès serviteur de l'application.</string>
 </dict>
 </plist>

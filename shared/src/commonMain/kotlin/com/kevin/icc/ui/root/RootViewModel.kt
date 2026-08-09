@@ -8,7 +8,13 @@ import com.kevin.icc.data.offline.ScanQueue
 import com.kevin.icc.data.repository.AuthRepository
 import com.kevin.icc.domain.model.ApiError
 import com.kevin.icc.domain.model.AuthSession
+import com.kevin.icc.core.auth.BiometricAuthenticator
+import com.kevin.icc.core.settings.AppSettings
 import io.github.aakira.napier.Napier
+import iccmobile.shared.generated.resources.Res
+import iccmobile.shared.generated.resources.biometric_title
+import iccmobile.shared.generated.resources.biometric_subtitle
+import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +22,7 @@ import kotlinx.coroutines.launch
 
 sealed interface RootState {
     data object Restoring : RootState
+    data object BiometricLocked : RootState
     data object LoggedOut : RootState
     data class LoggedIn(val session: AuthSession) : RootState
 }
@@ -24,7 +31,9 @@ class RootViewModel(
     private val authRepository: AuthRepository,
     private val errorBus: GlobalErrorBus,
     private val connectivity: ConnectivityObserver,
-    private val scanQueue: ScanQueue
+    private val scanQueue: ScanQueue,
+    private val biometric: BiometricAuthenticator,
+    private val settings: AppSettings
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<RootState>(RootState.Restoring)
@@ -38,6 +47,14 @@ class RootViewModel(
         viewModelScope.launch {
             scanQueue.pending.collect { value = it.size }
         }
+    }
+
+    private val _isBiometricEnabled = MutableStateFlow(settings.isBiometricEnabled())
+    val isBiometricEnabled: StateFlow<Boolean> = _isBiometricEnabled.asStateFlow()
+
+    fun toggleBiometric(enabled: Boolean) {
+        settings.setBiometricEnabled(enabled)
+        _isBiometricEnabled.value = enabled
     }
 
     init {
@@ -86,30 +103,63 @@ class RootViewModel(
                     return@launch
                 }
                 
-                // Show the app immediately with cached data, then refresh.
-                _state.value = RootState.LoggedIn(restored)
-                
-                // Refresh the session (this will trigger token refresh if needed).
-                // We use a timeout to ensure we don't stay in a "zombie" state forever if the network is flaky.
-                kotlinx.coroutines.withTimeoutOrNull(10_000) {
-                    runCatching { authRepository.refreshMe() }
-                        .onSuccess { updated -> 
-                            if (updated != null) {
-                                _state.value = RootState.LoggedIn(updated)
-                            }
-                        }
-                        .onFailure { e ->
-                            Napier.w("refreshMe failed on startup", e, tag = "Root")
-                            // If the session was cleared (e.g. 401), sessionFlow observer will handle it.
-                            // Otherwise, if currentSession is null, we must have been logged out.
-                            if (authRepository.currentSession == null) {
-                                _state.value = RootState.LoggedOut
-                            }
-                        }
+                // If biometric is enabled and available, lock the app first.
+                if (settings.isBiometricEnabled() && biometric.isAvailable()) {
+                    _state.value = RootState.BiometricLocked
+                    // Try to unlock immediately
+                    unlockWithBiometric()
+                } else {
+                    proceedToLoggedIn(restored)
                 }
             } catch (e: Exception) {
                 Napier.e("Critical failure during session restore", e, tag = "Root")
                 _state.value = RootState.LoggedOut
+            }
+        }
+    }
+
+    fun unlockWithBiometric() {
+        viewModelScope.launch {
+            val title = getString(Res.string.biometric_title)
+            val subtitle = getString(Res.string.biometric_subtitle)
+            
+            if (biometric.authenticate(title, subtitle)) {
+                val session = authRepository.currentSession
+                if (session != null) {
+                    proceedToLoggedIn(session)
+                } else {
+                    // This shouldn't happen if restore() was successful
+                    _state.value = RootState.LoggedOut
+                }
+            } else {
+                // Stay on BiometricLocked state; user can tap a button to retry
+                _state.value = RootState.BiometricLocked
+            }
+        }
+    }
+
+    private fun proceedToLoggedIn(session: AuthSession) {
+        // Show the app immediately with cached data, then refresh.
+        _state.value = RootState.LoggedIn(session)
+        
+        viewModelScope.launch {
+            // Refresh the session (this will trigger token refresh if needed).
+            // We use a timeout to ensure we don't stay in a "zombie" state forever if the network is flaky.
+            kotlinx.coroutines.withTimeoutOrNull(10_000) {
+                runCatching { authRepository.refreshMe() }
+                    .onSuccess { updated -> 
+                        if (updated != null) {
+                            _state.value = RootState.LoggedIn(updated)
+                        }
+                    }
+                    .onFailure { e ->
+                        Napier.w("refreshMe failed on startup", e, tag = "Root")
+                        // If the session was cleared (e.g. 401), sessionFlow observer will handle it.
+                        // Otherwise, if currentSession is null, we must have been logged out.
+                        if (authRepository.currentSession == null) {
+                            _state.value = RootState.LoggedOut
+                        }
+                    }
             }
         }
     }

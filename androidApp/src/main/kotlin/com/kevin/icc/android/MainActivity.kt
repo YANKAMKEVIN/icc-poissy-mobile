@@ -1,7 +1,7 @@
 package com.kevin.icc.android
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,7 +13,7 @@ import com.kevin.icc.core.platform.AndroidContextProvider
 import com.kevin.icc.core.platform.AndroidPermissions
 import kotlinx.coroutines.CompletableDeferred
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private var pendingPermission: CompletableDeferred<Boolean>? = null
 
