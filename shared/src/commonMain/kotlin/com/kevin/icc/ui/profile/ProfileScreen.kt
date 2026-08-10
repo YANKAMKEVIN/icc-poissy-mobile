@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -29,7 +31,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -51,6 +55,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin.icc.core.platform.PlatformBackHandler
+import com.kevin.icc.core.platform.rememberCameraCapture
 import com.kevin.icc.core.platform.rememberImagePicker
 import com.kevin.icc.data.api.UpdateMeRequest
 import com.kevin.icc.domain.model.AuthSession
@@ -76,6 +81,8 @@ fun ProfileScreen(
     val editState by viewModel.edit.collectAsStateWithLifecycle()
     val avatarBusy by viewModel.avatarBusy.collectAsStateWithLifecycle()
     val pickImage = rememberImagePicker { bytes -> bytes?.let(viewModel::uploadAvatar) }
+    val takePhoto = rememberCameraCapture { bytes -> bytes?.let(viewModel::uploadAvatar) }
+    var showAvatarSheet by remember { mutableStateOf(false) }
     var showChangePassword by remember { mutableStateOf(false) }
 
     if (showChangePassword) {
@@ -115,6 +122,25 @@ fun ProfileScreen(
         )
     }
 
+    if (showAvatarSheet) {
+        val sheetState = rememberModalBottomSheetState()
+        ModalBottomSheet(onDismissRequest = { showAvatarSheet = false }, sheetState = sheetState) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                AvatarActionRow("Prendre une photo", Icons.Default.PhotoCamera) {
+                    showAvatarSheet = false; takePhoto()
+                }
+                AvatarActionRow("Choisir dans la galerie", Icons.Default.Image) {
+                    showAvatarSheet = false; pickImage()
+                }
+                if (!user.avatar.isNullOrBlank()) {
+                    AvatarActionRow("Supprimer la photo", Icons.Default.Delete, tint = Color.Red) {
+                        showAvatarSheet = false; viewModel.removeAvatar()
+                    }
+                }
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -146,7 +172,7 @@ fun ProfileScreen(
                     url = user.avatar,
                     name = user.displayName,
                     sizeDp = 96,
-                    modifier = if (editing) Modifier.clickable(enabled = !avatarBusy) { pickImage() } else Modifier
+                    modifier = if (editing) Modifier.clickable(enabled = !avatarBusy) { showAvatarSheet = true } else Modifier
                 )
                 if (avatarBusy) {
                     Box(
@@ -156,16 +182,11 @@ fun ProfileScreen(
                 }
                 if (editing && !avatarBusy) {
                     Box(
-                        Modifier.size(34.dp).clip(CircleShape).background(IccColors.Blue).clickable { pickImage() },
+                        Modifier.size(34.dp).clip(CircleShape).background(IccColors.Blue).clickable { showAvatarSheet = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = "Changer la photo", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
-                }
-            }
-            if (editing && !user.avatar.isNullOrBlank()) {
-                TextButton(onClick = { viewModel.removeAvatar() }, enabled = !avatarBusy) {
-                    Text("Supprimer la photo", color = Color.Red)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -294,6 +315,23 @@ fun ProfileScreen(
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun AvatarActionRow(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint)
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = tint)
     }
 }
 
