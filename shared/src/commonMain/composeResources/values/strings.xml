@@ -17,7 +17,7 @@
     <string name="nav_attendance">Affluence</string>
     <string name="nav_stats">Stats</string>
     <string name="nav_stats_title">Statistiques</string>
-    <string name="nav_logout">Quitter</string>
+    <string name="nav_logout">Se déconnecter</string>
 
     <!-- Common Actions -->
     <string name="action_retry">Réessayer</string>
