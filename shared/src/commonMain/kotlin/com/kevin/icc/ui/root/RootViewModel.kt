@@ -86,12 +86,19 @@ class RootViewModel(
         _globalError.value = null
     }
 
-    /** If the live session is cleared while logged in (failed refresh), route back to login. */
+    /**
+     * Keep the logged-in state in sync with the live session: a cleared session (failed refresh)
+     * routes back to login; an updated session (e.g. profile edit) refreshes the screen.
+     */
     private fun observeSessionExpiry() {
         viewModelScope.launch {
             authRepository.sessionFlow.collect { session ->
-                if (session == null && _state.value is RootState.LoggedIn) {
-                    _state.value = RootState.LoggedOut
+                val current = _state.value
+                if (current is RootState.LoggedIn) {
+                    when {
+                        session == null -> _state.value = RootState.LoggedOut
+                        session != current.session -> _state.value = RootState.LoggedIn(session)
+                    }
                 }
             }
         }

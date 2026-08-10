@@ -52,5 +52,14 @@ class AuthRepository(
         return updated
     }
 
+    /** Edit the signed-in user's profile (PATCH /me) and persist the updated user in the session. */
+    suspend fun updateProfile(req: com.kevin.icc.data.api.UpdateMeRequest): AuthSession? {
+        val current = sessionStore.current ?: return null
+        val updatedUser = remote.updateMe(req)
+        val updated = current.copy(user = updatedUser)
+        sessionStore.save(updated)
+        return updated
+    }
+
     fun logout() = sessionStore.clear()
 }

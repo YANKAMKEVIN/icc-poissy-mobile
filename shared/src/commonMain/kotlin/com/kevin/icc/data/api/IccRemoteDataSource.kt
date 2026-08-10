@@ -19,6 +19,7 @@ import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -37,6 +38,10 @@ class IccRemoteDataSource(
     }
 
     suspend fun getMe(): Me = call { client.get(IccApiRoutes.ME).body() }
+
+    suspend fun updateMe(req: UpdateMeRequest): com.kevin.icc.domain.model.User = call {
+        client.patch(IccApiRoutes.ME) { setBody(req) }.body<UserEnvelope>().user
+    }
 
     // ---- Navette ----
     suspend fun navetteConfig(): ShuttleConfig = call { client.get(IccApiRoutes.NAVETTE_CONFIG).body() }

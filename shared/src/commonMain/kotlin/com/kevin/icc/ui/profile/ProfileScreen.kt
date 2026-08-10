@@ -10,18 +10,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -34,16 +40,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import com.kevin.icc.core.platform.PlatformBackHandler
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kevin.icc.core.platform.PlatformBackHandler
+import com.kevin.icc.data.api.UpdateMeRequest
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.domain.model.Roles
+import com.kevin.icc.ui.components.IconOptionCard
 import com.kevin.icc.ui.components.InitialsAvatar
 import com.kevin.icc.ui.theme.IccColors
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,13 +64,30 @@ fun ProfileScreen(
     biometricEnabled: Boolean,
     onToggleBiometric: (Boolean) -> Unit,
     onLogout: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    viewModel: ProfileViewModel = koinViewModel()
 ) {
     val user = session.user
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    val editState by viewModel.edit.collectAsStateWithLifecycle()
 
-    // System back closes the profile instead of leaving the app.
-    PlatformBackHandler { onBack() }
+    // Edit fields, re-seeded whenever the underlying user changes (e.g. after a successful save).
+    var firstname by remember(user) { mutableStateOf(user.firstname.orEmpty()) }
+    var lastname by remember(user) { mutableStateOf(user.lastname.orEmpty()) }
+    var email by remember(user) { mutableStateOf(user.email.orEmpty()) }
+    var phone by remember(user) { mutableStateOf(user.phone.orEmpty()) }
+    var gender by remember(user) { mutableStateOf(user.gender) }
+
+    fun cancelEdit() {
+        editing = false
+        viewModel.clearError()
+        firstname = user.firstname.orEmpty(); lastname = user.lastname.orEmpty()
+        email = user.email.orEmpty(); phone = user.phone.orEmpty(); gender = user.gender
+    }
+
+    // System back: leave edit mode first, otherwise close the profile.
+    PlatformBackHandler { if (editing) cancelEdit() else onBack() }
 
     if (showLogoutConfirm) {
         AlertDialog(
@@ -79,10 +108,17 @@ fun ProfileScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Profil", fontWeight = FontWeight.Black) },
+                title = { Text(if (editing) "Modifier le profil" else "Profil", fontWeight = FontWeight.Black) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (editing) cancelEdit() else onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                    }
+                },
+                actions = {
+                    if (!editing) {
+                        IconButton(onClick = { editing = true }) {
+                            Icon(Icons.Default.Edit, contentDescription = "Modifier", tint = IccColors.Blue)
+                        }
                     }
                 }
             )
@@ -111,44 +147,105 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Infos
-            InfoCard {
-                InfoRow("Email", user.email)
-                HorizontalDivider()
-                InfoRow("Téléphone", user.phone)
-                HorizontalDivider()
-                InfoRow("Genre", genderLabel(user.gender))
-            }
+            if (editing) {
+                OutlinedTextField(
+                    value = firstname, onValueChange = { firstname = it },
+                    label = { Text("Prénom") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = lastname, onValueChange = { lastname = it },
+                    label = { Text("Nom") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = email, onValueChange = { email = it },
+                    label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                )
+                OutlinedTextField(
+                    value = phone, onValueChange = { phone = it },
+                    label = { Text("Téléphone") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    IconOptionCard("♂", "Homme", gender == "M", { gender = "M" }, Modifier.weight(1f))
+                    IconOptionCard("♀", "Femme", gender == "F", { gender = "F" }, Modifier.weight(1f))
+                }
 
-            // Réglages : biométrie
-            InfoCard {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Déverrouillage biométrique", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "Face ID / empreinte à l'ouverture",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                editState.error?.let {
+                    Text(it, color = Color.Red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { cancelEdit() },
+                        enabled = !editState.saving,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Annuler") }
+                    Button(
+                        onClick = {
+                            viewModel.save(
+                                UpdateMeRequest(
+                                    firstname = firstname.trim().ifBlank { null },
+                                    lastname = lastname.trim().ifBlank { null },
+                                    email = email.trim().ifBlank { null },
+                                    phone = phone.trim().ifBlank { null },
+                                    gender = gender
+                                )
+                            ) { editing = false }
+                        },
+                        enabled = !editState.saving,
+                        colors = ButtonDefaults.buttonColors(containerColor = IccColors.Blue),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (editState.saving) {
+                            CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                        } else {
+                            Text("Enregistrer", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            } else {
+                // Infos (read-only)
+                InfoCard {
+                    InfoRow("Email", user.email)
+                    HorizontalDivider()
+                    InfoRow("Téléphone", user.phone)
+                    HorizontalDivider()
+                    InfoRow("Genre", genderLabel(user.gender))
+                }
+
+                // Réglages : biométrie
+                InfoCard {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Déverrouillage biométrique", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "Face ID / empreinte à l'ouverture",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = biometricEnabled,
+                            onCheckedChange = onToggleBiometric,
+                            colors = SwitchDefaults.colors(checkedThumbColor = IccColors.Blue)
                         )
                     }
-                    Switch(
-                        checked = biometricEnabled,
-                        onCheckedChange = onToggleBiometric,
-                        colors = SwitchDefaults.colors(checkedThumbColor = IccColors.Blue)
-                    )
                 }
-            }
 
-            Spacer(Modifier.height(4.dp))
-            OutlinedButton(
-                onClick = { showLogoutConfirm = true },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Se déconnecter", color = Color.Red, fontWeight = FontWeight.Bold) }
-            Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = { showLogoutConfirm = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Se déconnecter", color = Color.Red, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.height(16.dp))
+            }
         }
     }
 }
