@@ -86,6 +86,9 @@ class IccRemoteDataSource(
     // ---- Affluence ----
     suspend fun services(): ServicesResponse = call { client.get(IccApiRoutes.SERVICES).body() }
 
+    suspend fun attendanceStats(): com.kevin.icc.domain.model.AttendanceStatsResponse =
+        call { client.get(IccApiRoutes.STATS_ATTENDANCE).body() }
+
     suspend fun scan(token: String, serviceId: Int): ScanResult = call {
         client.post(IccApiRoutes.ATTENDANCE_SCAN) { setBody(ScanRequest(token, serviceId)) }.body()
     }

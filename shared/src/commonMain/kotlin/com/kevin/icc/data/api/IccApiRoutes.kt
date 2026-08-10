@@ -21,6 +21,7 @@ object IccApiRoutes {
 
     // Affluence
     const val SERVICES = "$API/services"
+    const val STATS_ATTENDANCE = "$API/stats/attendance"
     const val ATTENDANCE_SCAN = "$API/attendance/scan"
     const val ATTENDANCE_SEARCH = "$API/attendance/search"
     const val ATTENDANCE_MANUAL = "$API/attendance/manual"
