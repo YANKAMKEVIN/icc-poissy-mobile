@@ -139,27 +139,34 @@ class RootViewModel(
     }
 
     private fun proceedToLoggedIn(session: AuthSession) {
-        // Show the app immediately with cached data, then refresh.
-        _state.value = RootState.LoggedIn(session)
-        
+        // IMPORTANT: do a SINGLE /me refresh *before* rendering the app.
+        //
+        // The access token lives 60 min; on a cold start after it expired, the first
+        // authenticated call triggers a token refresh. The backend ROTATES the refresh
+        // token (the old one is invalidated the instant a new one is issued). If we render
+        // LoggedIn immediately, the screens start polling in parallel with this refresh;
+        // several requests then hit 401 at once and each tries to refresh with the same
+        // (now-stale) refresh token — the losers get 401 → the session is cleared →
+        // spurious logout ("biometric OK → loading → login"). Serialising startup so only
+        // /me is in flight guarantees exactly one refresh.
+        _state.value = RootState.Restoring
+
         viewModelScope.launch {
-            // Refresh the session (this will trigger token refresh if needed).
-            // We use a timeout to ensure we don't stay in a "zombie" state forever if the network is flaky.
-            kotlinx.coroutines.withTimeoutOrNull(10_000) {
+            // Timeout so a flaky network can't wedge us in the loading state forever.
+            val outcome = kotlinx.coroutines.withTimeoutOrNull(10_000) {
                 runCatching { authRepository.refreshMe() }
-                    .onSuccess { updated -> 
-                        if (updated != null) {
-                            _state.value = RootState.LoggedIn(updated)
-                        }
-                    }
-                    .onFailure { e ->
-                        Napier.w("refreshMe failed on startup", e, tag = "Root")
-                        // If the session was cleared (e.g. 401), sessionFlow observer will handle it.
-                        // Otherwise, if currentSession is null, we must have been logged out.
-                        if (authRepository.currentSession == null) {
-                            _state.value = RootState.LoggedOut
-                        }
-                    }
+            }
+            _state.value = when {
+                // Timed out — show the app with the cached session (offline-friendly).
+                outcome == null -> RootState.LoggedIn(session)
+                outcome.isSuccess -> RootState.LoggedIn(outcome.getOrNull() ?: session)
+                else -> {
+                    Napier.w("refreshMe failed on startup", outcome.exceptionOrNull(), tag = "Root")
+                    // Session cleared (expired/invalid refresh token) → back to login.
+                    // Any other failure (network/server) → keep the cached session, work offline.
+                    if (authRepository.currentSession == null) RootState.LoggedOut
+                    else RootState.LoggedIn(session)
+                }
             }
         }
     }

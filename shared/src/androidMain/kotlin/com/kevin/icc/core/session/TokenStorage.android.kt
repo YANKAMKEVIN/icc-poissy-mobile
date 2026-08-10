@@ -32,11 +32,16 @@ actual class TokenStorage : SessionPersistence {
 
     actual override fun save(session: PersistedSession) {
         val raw = json.encodeToString(PersistedSession.serializer(), session)
-        preferences.edit().putString(KEY_SESSION, encrypt(raw)).apply()
+        // commit() (synchronous) — NOT apply(). Tokens are rotated on every refresh: the backend
+        // invalidates the old refresh token the instant it issues a new one. With apply()'s async
+        // write, a process kill right after a rotation loses the new token, so the next cold start
+        // reuses the already-invalidated one → 401 → spurious logout. commit() flushes to disk before
+        // we return. Runs off the main thread (refresh happens in a background coroutine).
+        preferences.edit().putString(KEY_SESSION, encrypt(raw)).commit()
     }
 
     actual override fun clear() {
-        preferences.edit().clear().apply()
+        preferences.edit().clear().commit()
     }
 
     private fun encrypt(raw: String): String {
