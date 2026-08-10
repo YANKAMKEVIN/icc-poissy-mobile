@@ -9,6 +9,7 @@ object IccApiRoutes {
     const val REFRESH = "$API/auth/refresh"
     const val ME = "$API/me"
     const val ME_AVATAR = "$API/me/avatar"
+    const val ME_PASSWORD = "$API/me/password"
 
     // Navette
     const val NAVETTE_CONFIG = "$API/navette/config"

@@ -77,6 +77,12 @@ fun ProfileScreen(
     val editState by viewModel.edit.collectAsStateWithLifecycle()
     val avatarBusy by viewModel.avatarBusy.collectAsStateWithLifecycle()
     val pickImage = rememberImagePicker { bytes -> bytes?.let(viewModel::uploadAvatar) }
+    var showChangePassword by remember { mutableStateOf(false) }
+
+    if (showChangePassword) {
+        ChangePasswordScreen(onBack = { showChangePassword = false })
+        return
+    }
 
     // Edit fields, re-seeded whenever the underlying user changes (e.g. after a successful save).
     var firstname by remember(user) { mutableStateOf(user.firstname.orEmpty()) }
@@ -277,6 +283,18 @@ fun ProfileScreen(
                                 uncheckedBorderColor = Color.Transparent
                             )
                         )
+                    }
+                }
+
+                // Changer le mot de passe
+                InfoCard {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showChangePassword = true }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Changer le mot de passe", style = MaterialTheme.typography.bodyLarge)
+                        Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
                     }
                 }
 

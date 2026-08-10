@@ -79,5 +79,8 @@ class AuthRepository(
         return updated
     }
 
+    /** Change the password (POST /me/password). Session is left intact. */
+    suspend fun changePassword(current: String, new: String) = remote.changePassword(current, new)
+
     fun logout() = sessionStore.clear()
 }

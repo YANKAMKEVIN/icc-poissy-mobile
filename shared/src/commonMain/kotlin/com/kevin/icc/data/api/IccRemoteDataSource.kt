@@ -61,6 +61,11 @@ class IccRemoteDataSource(
     /** DELETE /me/avatar — returns { ok: true }. */
     suspend fun deleteAvatar(): OkResponse = call { client.delete(IccApiRoutes.ME_AVATAR).body() }
 
+    /** POST /me/password — success = 2xx (body ignored). Throws IccApiException on 400/403. */
+    suspend fun changePassword(currentPassword: String, newPassword: String) {
+        call { client.post(IccApiRoutes.ME_PASSWORD) { setBody(ChangePasswordRequest(currentPassword, newPassword)) } }
+    }
+
     // ---- Navette ----
     suspend fun navetteConfig(): ShuttleConfig = call { client.get(IccApiRoutes.NAVETTE_CONFIG).body() }
 

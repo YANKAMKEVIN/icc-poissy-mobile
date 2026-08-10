@@ -55,3 +55,7 @@ data class UpdateMeRequest(
 /** PATCH /me and the avatar endpoints all return { "user": User }. */
 @Serializable
 data class UserEnvelope(val user: com.kevin.icc.domain.model.User)
+
+/** POST /me/password (camelCase fields, confirmed against the backend). */
+@Serializable
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)

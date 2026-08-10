@@ -68,6 +68,7 @@ val appModule: Module = module {
     viewModel { RootViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { LoginViewModel(get()) }
     viewModel { com.kevin.icc.ui.profile.ProfileViewModel(get()) }
+    viewModel { com.kevin.icc.ui.profile.ChangePasswordViewModel(get()) }
     viewModel { PassengerViewModel(get()) }
     viewModel { DriverViewModel(get(), get()) }
     viewModel { AdminShuttlesViewModel(get()) }
