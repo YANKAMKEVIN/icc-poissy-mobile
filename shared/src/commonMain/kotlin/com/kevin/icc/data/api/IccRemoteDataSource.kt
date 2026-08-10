@@ -18,6 +18,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
@@ -42,6 +44,22 @@ class IccRemoteDataSource(
     suspend fun updateMe(req: UpdateMeRequest): com.kevin.icc.domain.model.User = call {
         client.patch(IccApiRoutes.ME) { setBody(req) }.body<UserEnvelope>().user
     }
+
+    /** POST /me/avatar — multipart field name is "avatar"; returns the updated user. */
+    suspend fun uploadAvatar(bytes: ByteArray, filename: String, mime: String): com.kevin.icc.domain.model.User = call {
+        client.submitFormWithBinaryData(
+            url = IccApiRoutes.ME_AVATAR,
+            formData = formData {
+                append("avatar", bytes, io.ktor.http.Headers.build {
+                    append(io.ktor.http.HttpHeaders.ContentType, mime)
+                    append(io.ktor.http.HttpHeaders.ContentDisposition, "filename=\"$filename\"")
+                })
+            }
+        ).body<UserEnvelope>().user
+    }
+
+    /** DELETE /me/avatar — returns { ok: true }. */
+    suspend fun deleteAvatar(): OkResponse = call { client.delete(IccApiRoutes.ME_AVATAR).body() }
 
     // ---- Navette ----
     suspend fun navetteConfig(): ShuttleConfig = call { client.get(IccApiRoutes.NAVETTE_CONFIG).body() }

@@ -61,5 +61,23 @@ class AuthRepository(
         return updated
     }
 
+    /** Upload a new avatar (POST /me/avatar) and persist the updated user. */
+    suspend fun updateAvatar(bytes: ByteArray, filename: String, mime: String): AuthSession? {
+        val current = sessionStore.current ?: return null
+        val updatedUser = remote.uploadAvatar(bytes, filename, mime)
+        val updated = current.copy(user = updatedUser)
+        sessionStore.save(updated)
+        return updated
+    }
+
+    /** Remove the avatar (DELETE /me/avatar) and clear it locally. */
+    suspend fun removeAvatar(): AuthSession? {
+        val current = sessionStore.current ?: return null
+        remote.deleteAvatar()
+        val updated = current.copy(user = current.user.copy(avatar = null))
+        sessionStore.save(updated)
+        return updated
+    }
+
     fun logout() = sessionStore.clear()
 }

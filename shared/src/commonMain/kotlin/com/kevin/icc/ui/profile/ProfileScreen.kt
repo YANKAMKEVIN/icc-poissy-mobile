@@ -3,6 +3,7 @@ package com.kevin.icc.ui.profile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,11 +52,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin.icc.core.platform.PlatformBackHandler
+import com.kevin.icc.core.platform.rememberImagePicker
 import com.kevin.icc.data.api.UpdateMeRequest
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.domain.model.Roles
+import com.kevin.icc.ui.components.Avatar
 import com.kevin.icc.ui.components.IconOptionCard
-import com.kevin.icc.ui.components.InitialsAvatar
 import com.kevin.icc.ui.theme.IccColors
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -71,6 +75,8 @@ fun ProfileScreen(
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     val editState by viewModel.edit.collectAsStateWithLifecycle()
+    val avatarBusy by viewModel.avatarBusy.collectAsStateWithLifecycle()
+    val pickImage = rememberImagePicker { bytes -> bytes?.let(viewModel::uploadAvatar) }
 
     // Edit fields, re-seeded whenever the underlying user changes (e.g. after a successful save).
     var firstname by remember(user) { mutableStateOf(user.firstname.orEmpty()) }
@@ -131,7 +137,33 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Spacer(Modifier.height(8.dp))
-            InitialsAvatar(name = user.displayName, sizeDp = 96)
+            Box(contentAlignment = Alignment.BottomEnd) {
+                Avatar(
+                    url = user.avatar,
+                    name = user.displayName,
+                    sizeDp = 96,
+                    modifier = if (editing) Modifier.clickable(enabled = !avatarBusy) { pickImage() } else Modifier
+                )
+                if (avatarBusy) {
+                    Box(
+                        Modifier.size(96.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
+                        contentAlignment = Alignment.Center
+                    ) { CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 2.dp) }
+                }
+                if (editing && !avatarBusy) {
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape).background(IccColors.Blue).clickable { pickImage() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = "Changer la photo", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            if (editing && !user.avatar.isNullOrBlank()) {
+                TextButton(onClick = { viewModel.removeAvatar() }, enabled = !avatarBusy) {
+                    Text("Supprimer la photo", color = Color.Red)
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(user.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("@${user.username}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -234,7 +266,16 @@ fun ProfileScreen(
                         Switch(
                             checked = biometricEnabled,
                             onCheckedChange = onToggleBiometric,
-                            colors = SwitchDefaults.colors(checkedThumbColor = IccColors.Blue)
+                            // Clean iOS-like pill: white thumb, blue/grey track, no border/icon.
+                            thumbContent = null,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = IccColors.Blue,
+                                checkedBorderColor = Color.Transparent,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFFB9BEC7),
+                                uncheckedBorderColor = Color.Transparent
+                            )
                         )
                     }
                 }

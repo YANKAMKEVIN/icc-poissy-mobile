@@ -61,7 +61,7 @@ import com.kevin.icc.ui.attendance.AttendanceFlow
 import com.kevin.icc.ui.attendance.StatsFlow
 import com.kevin.icc.ui.components.AppGlyph
 import com.kevin.icc.ui.components.AppIcon
-import com.kevin.icc.ui.components.InitialsAvatar
+import com.kevin.icc.ui.components.Avatar
 import com.kevin.icc.ui.profile.ProfileScreen
 import com.kevin.icc.ui.navette.admin.AdminShuttlesScreen
 import com.kevin.icc.ui.navette.driver.DriverScreen
@@ -144,7 +144,7 @@ fun RootScreen(
                     },
                     actions = {
                         IconButton(onClick = { showProfile = true }) {
-                            InitialsAvatar(name = session.user.displayName, sizeDp = 34)
+                            Avatar(url = session.user.avatar, name = session.user.displayName, sizeDp = 34)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors()

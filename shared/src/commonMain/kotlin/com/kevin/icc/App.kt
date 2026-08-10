@@ -40,6 +40,12 @@ import org.koin.dsl.koinConfiguration
 
 @Composable
 fun App() {
+    // Coil image loader with the Ktor network fetcher (required for network images on iOS/K-N).
+    coil3.compose.setSingletonImageLoaderFactory { context ->
+        coil3.ImageLoader.Builder(context)
+            .components { add(coil3.network.ktor3.KtorNetworkFetcherFactory()) }
+            .build()
+    }
     KoinApplication(koinConfiguration { modules(appModule) }) {
         IccTheme {
             val rootViewModel = koinViewModel<RootViewModel>()
