@@ -33,7 +33,14 @@ class RootViewModel(
     private val connectivity: ConnectivityObserver,
     private val scanQueue: ScanQueue,
     private val biometric: BiometricAuthenticator,
-    private val settings: AppSettings
+    private val settings: AppSettings,
+    // Injectable so tests are deterministic; the disk read/decrypt runs off the main thread in prod.
+    private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
+    // Biometric prompt copy. Default loads the localized strings; injectable so unit tests don't
+    // depend on the Compose resource loader (its suspend read isn't driven by the virtual clock).
+    private val biometricPrompt: suspend () -> Pair<String, String> = {
+        getString(Res.string.biometric_title) to getString(Res.string.biometric_subtitle)
+    }
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<RootState>(RootState.Restoring)
@@ -94,7 +101,7 @@ class RootViewModel(
         viewModelScope.launch {
             try {
                 // Perform the potentially heavy/blocking disk I/O and decryption off the main thread.
-                val restored = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val restored = kotlinx.coroutines.withContext(ioDispatcher) {
                     authRepository.restoreSession()
                 }
                 
@@ -122,9 +129,8 @@ class RootViewModel(
 
     fun unlockWithBiometric() {
         viewModelScope.launch {
-            val title = getString(Res.string.biometric_title)
-            val subtitle = getString(Res.string.biometric_subtitle)
-            
+            val (title, subtitle) = biometricPrompt()
+
             if (biometric.authenticate(title, subtitle)) {
                 val session = authRepository.currentSession
                 if (session != null) {
@@ -141,34 +147,23 @@ class RootViewModel(
     }
 
     private fun proceedToLoggedIn(session: AuthSession) {
-        // IMPORTANT: do a SINGLE /me refresh *before* rendering the app.
-        //
-        // The access token lives 60 min; on a cold start after it expired, the first
-        // authenticated call triggers a token refresh. The backend ROTATES the refresh
-        // token (the old one is invalidated the instant a new one is issued). If we render
-        // LoggedIn immediately, the screens start polling in parallel with this refresh;
-        // several requests then hit 401 at once and each tries to refresh with the same
-        // (now-stale) refresh token — the losers get 401 → the session is cleared →
-        // spurious logout ("biometric OK → loading → login"). Serialising startup so only
-        // /me is in flight guarantees exactly one refresh.
-        _state.value = RootState.Restoring
+        // Show the app immediately with the cached session, then refresh in the background.
+        // The token-rotation logout is handled at the source: the refresh token is now persisted
+        // synchronously (commit(), see TokenStorage) and Ktor already single-flights the refresh,
+        // so concurrent startup requests coalesce into one refresh rather than racing the rotation.
+        _state.value = RootState.LoggedIn(session)
 
         viewModelScope.launch {
-            // Timeout so a flaky network can't wedge us in the loading state forever.
-            val outcome = kotlinx.coroutines.withTimeoutOrNull(10_000) {
+            // Timeout so a flaky network can't wedge us forever.
+            kotlinx.coroutines.withTimeoutOrNull(10_000) {
                 runCatching { authRepository.refreshMe() }
-            }
-            _state.value = when {
-                // Timed out — show the app with the cached session (offline-friendly).
-                outcome == null -> RootState.LoggedIn(session)
-                outcome.isSuccess -> RootState.LoggedIn(outcome.getOrNull() ?: session)
-                else -> {
-                    Napier.w("refreshMe failed on startup", outcome.exceptionOrNull(), tag = "Root")
-                    // Session cleared (expired/invalid refresh token) → back to login.
-                    // Any other failure (network/server) → keep the cached session, work offline.
-                    if (authRepository.currentSession == null) RootState.LoggedOut
-                    else RootState.LoggedIn(session)
-                }
+                    .onSuccess { updated -> if (updated != null) _state.value = RootState.LoggedIn(updated) }
+                    .onFailure { e ->
+                        Napier.w("refreshMe failed on startup", e, tag = "Root")
+                        // A real session-expiry (401) clears the store; the sessionFlow observer
+                        // then routes to login. Any other failure keeps the cached session (offline).
+                        if (authRepository.currentSession == null) _state.value = RootState.LoggedOut
+                    }
             }
         }
     }

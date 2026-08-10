@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.testTag
 import com.kevin.icc.core.platform.isIOS
+import com.kevin.icc.core.platform.PlatformBackHandler
 import com.kevin.icc.ui.components.TestTags
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.ui.components.GlassContainer
@@ -99,6 +100,12 @@ fun RootScreen(
             onBack = { showProfile = false }
         )
         return
+    }
+
+    // From a secondary tab, system back returns to the first tab rather than leaving the app.
+    // (Deeper flows like the check-in scan register their own BackHandler and take precedence.)
+    PlatformBackHandler(enabled = !immersive && tabs.size > 1 && selected != tabs.first()) {
+        selected = tabs.first()
     }
 
     Scaffold(

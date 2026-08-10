@@ -40,9 +40,11 @@ class RootViewModelTest {
     }
 
     private class FakeSettings : AppSettings {
-        var biometricEnabled = false
-        override fun isBiometricEnabled() = biometricEnabled
-        override fun setBiometricEnabled(enabled: Boolean) { biometricEnabled = enabled }
+        // Backing field must not be a public `var biometricEnabled` — its generated
+        // setBiometricEnabled(Boolean) setter clashes (JVM) with the interface override.
+        private var enabled = false
+        override fun isBiometricEnabled() = enabled
+        override fun setBiometricEnabled(enabled: Boolean) { this.enabled = enabled }
     }
 
     private class FakePersistence : SessionPersistence {
@@ -88,7 +90,9 @@ class RootViewModelTest {
         biometric.available = true
         biometric.shouldSucceed = false // Fail first
 
-        val vm = RootViewModel(authRepo, errorBus, connectivity, scanQueue, biometric, settings)
+        val vm = RootViewModel(authRepo, errorBus, connectivity, scanQueue, biometric, settings, dispatcher) {
+            "Titre" to "Sous-titre"
+        }
         
         // Wait for restore()
         dispatcher.scheduler.advanceUntilIdle()
@@ -100,6 +104,6 @@ class RootViewModelTest {
         vm.unlockWithBiometric()
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertTrue(vm.state.value is RootState.LoggedIn)
+        assertTrue(vm.state.value is RootState.LoggedIn, "actual state = ${vm.state.value}")
     }
 }

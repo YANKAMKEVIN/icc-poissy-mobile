@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import com.kevin.icc.core.platform.PlatformBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -56,6 +57,16 @@ fun AttendanceFlow(
     val immersive = step is AttendanceStep.CheckIn
     LaunchedEffect(immersive) { onImmersiveChange(immersive) }
     DisposableEffect(Unit) { onDispose { onImmersiveChange(false) } }
+
+    // System back navigates within the flow instead of leaving the app.
+    PlatformBackHandler(enabled = step !is AttendanceStep.WeekPicker) {
+        step = when (val s = step) {
+            is AttendanceStep.CheckIn -> AttendanceStep.WeekServices(weekOf(state, s.service))
+            is AttendanceStep.Monitor -> AttendanceStep.WeekServices(weekOf(state, s.service))
+            is AttendanceStep.WeekServices -> AttendanceStep.WeekPicker
+            AttendanceStep.WeekPicker -> AttendanceStep.WeekPicker
+        }
+    }
 
     AnimatedContent(
         targetState = step,

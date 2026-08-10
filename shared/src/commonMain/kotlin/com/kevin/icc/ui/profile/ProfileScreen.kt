@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.kevin.icc.core.platform.PlatformBackHandler
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -55,6 +56,9 @@ fun ProfileScreen(
 ) {
     val user = session.user
     var showLogoutConfirm by remember { mutableStateOf(false) }
+
+    // System back closes the profile instead of leaving the app.
+    PlatformBackHandler { onBack() }
 
     if (showLogoutConfirm) {
         AlertDialog(
