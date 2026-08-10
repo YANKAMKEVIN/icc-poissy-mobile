@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kevin.icc.core.platform.isIOS
 import com.kevin.icc.domain.model.AttendanceStatsResponse
 import com.kevin.icc.domain.model.CulteAverage
 import com.kevin.icc.domain.model.StatSeries
@@ -64,7 +65,9 @@ private val culteOrder = listOf("first", "second", "ejp")
 @Composable
 private fun StatsContent(stats: AttendanceStatsResponse) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .padding(bottom = if (isIOS) 108.dp else 0.dp), // clear the floating iOS tab bar
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Summary tiles

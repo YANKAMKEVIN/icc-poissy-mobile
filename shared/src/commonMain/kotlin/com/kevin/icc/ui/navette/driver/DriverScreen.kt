@@ -30,6 +30,7 @@ import com.kevin.icc.domain.model.ShuttleDirection
 import com.kevin.icc.domain.model.ShuttlePhase
 import com.kevin.icc.ui.components.IconOptionCard
 import com.kevin.icc.ui.components.SelectedStyle
+import com.kevin.icc.core.platform.isIOS
 import com.kevin.icc.ui.theme.IccColors
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -44,7 +45,11 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            // iOS: the floating glass tab bar overlays the bottom; reserve space inside the scroll
+            // so the "Démarrer la navette" CTA can be scrolled clear of it.
+            .padding(bottom = if (isIOS) 108.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         // GARE DE SERVICE
