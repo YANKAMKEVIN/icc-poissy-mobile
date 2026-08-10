@@ -122,30 +122,6 @@ fun CheckInScreen(
                 Pill("✕ Quitter", onClick = onBack)
             }
 
-            AnimatedVisibility(
-                visible = state.feedback != null,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-                modifier = Modifier.testTag(TestTags.FEEDBACK_BANNER)
-            ) {
-                state.feedback?.let { fb ->
-                    Box(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (fb.isError) Color(0xFFFF6B6B).copy(alpha = 0.2f) else Color(0xFF34D399).copy(alpha = 0.2f))
-                            .padding(12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            fb.message,
-                            color = if (fb.isError) Color(0xFFFF6B6B) else Color(0xFF34D399),
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-
             // Scanner with corner-bracket frame
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 QrScannerView(
@@ -157,7 +133,7 @@ fun CheckInScreen(
                     torchEnabled = torchOn,
                     modifier = Modifier.fillMaxSize()
                 )
-                
+
                 // Visual frame with corners and flash feedback
                 Box(
                     Modifier.fillMaxWidth(0.7f).aspectRatio(1f),
@@ -167,13 +143,86 @@ fun CheckInScreen(
                         modifier = Modifier.fillMaxSize(),
                         color = if (scanFlashColor != Color.Transparent) scanFlashColor else Color.White
                     )
-                    
+
                     // Subtle background inside the frame
                     Box(
                         Modifier.fillMaxSize(0.95f)
                             .clip(RoundedCornerShape(24.dp))
                             .background(Color.White.copy(alpha = 0.02f))
                     )
+                }
+
+                // Transient messages OVERLAY the camera (top-aligned). Being an overlay in this Box
+                // instead of siblings in the outer Column, they float over the preview and never
+                // reflow the layout — so they can't compress the camera or clip the header above.
+                Column(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    AnimatedVisibility(
+                        visible = state.feedback != null,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                        modifier = Modifier.testTag(TestTags.FEEDBACK_BANNER)
+                    ) {
+                        state.feedback?.let { fb ->
+                            Box(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (fb.isError) Color(0xFF3A1215) else Color(0xFF0F3D2E))
+                                    .padding(14.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    fb.message,
+                                    color = if (fb.isError) Color(0xFFFF6B6B) else Color(0xFF34D399),
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+
+                    if (state.canUndoChild) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF0B2A3A))
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(Res.string.attendance_undo_child),
+                                color = Color(0xFF4FC3F7),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                stringResource(Res.string.action_cancel).uppercase(),
+                                color = IccColors.Gold,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.clickable { viewModel.undoLastChild() }.testTag(TestTags.UNDO_CHILD_BUTTON)
+                            )
+                        }
+                    }
+
+                    if (state.pendingCount > 0) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(8.dp)).background(Color(0xFF3A2E0B)).padding(8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(stringResource(Res.string.attendance_pending_scans, state.pendingCount), color = IccColors.Gold, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                "  " + stringResource(Res.string.action_retry).uppercase(),
+                                color = IccColors.Blue,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.clickable { viewModel.retryPending() }
+                            )
+                        }
+                    }
                 }
 
                 // Torch toggle
@@ -188,48 +237,6 @@ fun CheckInScreen(
                     Icon(
                         if (torchOn) Icons.Default.FlashOn else Icons.Default.FlashOff,
                         contentDescription = "Lampe"
-                    )
-                }
-            }
-
-            if (state.canUndoChild) {
-                // Solid chip (not bare text over the camera): clearly readable, with generous
-                // vertical padding so nothing gets clipped.
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF0B2A3A))
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        stringResource(Res.string.attendance_undo_child),
-                        color = Color(0xFF4FC3F7),
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        stringResource(Res.string.action_cancel).uppercase(),
-                        color = IccColors.Gold,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.clickable { viewModel.undoLastChild() }.testTag(TestTags.UNDO_CHILD_BUTTON)
-                    )
-                }
-            }
-
-            if (state.pendingCount > 0) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(IccColors.Gold.copy(alpha = 0.1f)).padding(8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(Res.string.attendance_pending_scans, state.pendingCount), color = IccColors.Gold, style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        "  " + stringResource(Res.string.action_retry).uppercase(),
-                        color = IccColors.Blue,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.clickable { viewModel.retryPending() }
                     )
                 }
             }
