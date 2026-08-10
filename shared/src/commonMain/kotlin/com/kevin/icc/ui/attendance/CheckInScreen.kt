@@ -193,12 +193,21 @@ fun CheckInScreen(
             }
 
             if (state.canUndoChild) {
+                // Solid chip (not bare text over the camera): clearly readable, with generous
+                // vertical padding so nothing gets clipped.
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.Center,
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0B2A3A))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(Res.string.attendance_undo_child) + " · ", color = Color(0xFF4FC3F7))
+                    Text(
+                        stringResource(Res.string.attendance_undo_child),
+                        color = Color(0xFF4FC3F7),
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Text(
                         stringResource(Res.string.action_cancel).uppercase(),
                         color = IccColors.Gold,
