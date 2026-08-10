@@ -111,6 +111,8 @@ class RootViewModel(
                 } else {
                     proceedToLoggedIn(restored)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e // never swallow cancellation
             } catch (e: Exception) {
                 Napier.e("Critical failure during session restore", e, tag = "Root")
                 _state.value = RootState.LoggedOut
