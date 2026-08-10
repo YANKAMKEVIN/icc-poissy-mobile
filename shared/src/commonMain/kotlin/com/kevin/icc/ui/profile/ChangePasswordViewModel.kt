@@ -2,6 +2,7 @@ package com.kevin.icc.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kevin.icc.core.util.PasswordPolicy
 import com.kevin.icc.data.api.userMessage
 import com.kevin.icc.data.repository.AuthRepository
 import com.kevin.icc.domain.model.IccApiException
@@ -26,9 +27,9 @@ class ChangePasswordViewModel(
     /** Client-side validation then POST /me/password. */
     fun submit(current: String, new: String, confirm: String) {
         val localError = when {
-            current.isBlank() || new.isBlank() -> "Renseignez les deux mots de passe."
-            new.length < 8 -> "Le nouveau mot de passe doit faire au moins 8 caractères."
-            new != confirm -> "La confirmation ne correspond pas."
+            current.isBlank() -> "Renseignez votre mot de passe actuel."
+            !PasswordPolicy.isAcceptable(new) -> "Mot de passe trop faible : au moins 8 caractères, un chiffre et un caractère spécial."
+            new != confirm -> "Les mots de passe ne sont pas identiques."
             new == current -> "Le nouveau mot de passe doit être différent de l'actuel."
             else -> null
         }

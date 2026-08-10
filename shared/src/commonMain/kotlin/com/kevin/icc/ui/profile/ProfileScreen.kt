@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -56,8 +55,8 @@ import com.kevin.icc.core.platform.rememberImagePicker
 import com.kevin.icc.data.api.UpdateMeRequest
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.domain.model.Roles
+import com.kevin.icc.ui.components.AdaptiveTextField
 import com.kevin.icc.ui.components.Avatar
-import com.kevin.icc.ui.components.IconOptionCard
 import com.kevin.icc.ui.theme.IccColors
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -89,13 +88,12 @@ fun ProfileScreen(
     var lastname by remember(user) { mutableStateOf(user.lastname.orEmpty()) }
     var email by remember(user) { mutableStateOf(user.email.orEmpty()) }
     var phone by remember(user) { mutableStateOf(user.phone.orEmpty()) }
-    var gender by remember(user) { mutableStateOf(user.gender) }
 
     fun cancelEdit() {
         editing = false
         viewModel.clearError()
         firstname = user.firstname.orEmpty(); lastname = user.lastname.orEmpty()
-        email = user.email.orEmpty(); phone = user.phone.orEmpty(); gender = user.gender
+        email = user.email.orEmpty(); phone = user.phone.orEmpty()
     }
 
     // System back: leave edit mode first, otherwise close the profile.
@@ -186,28 +184,19 @@ fun ProfileScreen(
             Spacer(Modifier.height(12.dp))
 
             if (editing) {
-                OutlinedTextField(
-                    value = firstname, onValueChange = { firstname = it },
-                    label = { Text("Prénom") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = lastname, onValueChange = { lastname = it },
-                    label = { Text("Nom") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = email, onValueChange = { email = it },
-                    label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                )
-                OutlinedTextField(
-                    value = phone, onValueChange = { phone = it },
-                    label = { Text("Téléphone") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-                )
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    IconOptionCard("♂", "Homme", gender == "M", { gender = "M" }, Modifier.weight(1f))
-                    IconOptionCard("♀", "Femme", gender == "F", { gender = "F" }, Modifier.weight(1f))
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AdaptiveTextField(firstname, { firstname = it }, "Prénom")
+                    AdaptiveTextField(lastname, { lastname = it }, "Nom")
+                    AdaptiveTextField(
+                        email, { email = it }, "Email",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                    )
+                    AdaptiveTextField(
+                        phone, { phone = it }, "Téléphone",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                    )
                 }
+                Spacer(Modifier.height(4.dp))
 
                 editState.error?.let {
                     Text(it, color = Color.Red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
@@ -227,8 +216,7 @@ fun ProfileScreen(
                                     firstname = firstname.trim().ifBlank { null },
                                     lastname = lastname.trim().ifBlank { null },
                                     email = email.trim().ifBlank { null },
-                                    phone = phone.trim().ifBlank { null },
-                                    gender = gender
+                                    phone = phone.trim().ifBlank { null }
                                 )
                             ) { editing = false }
                         },
@@ -252,6 +240,18 @@ fun ProfileScreen(
                     InfoRow("Téléphone", user.phone)
                     HorizontalDivider()
                     InfoRow("Genre", genderLabel(user.gender))
+                }
+
+                // Changer le mot de passe
+                InfoCard {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showChangePassword = true }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Changer le mot de passe", style = MaterialTheme.typography.bodyLarge)
+                        Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
+                    }
                 }
 
                 // Réglages : biométrie
@@ -283,18 +283,6 @@ fun ProfileScreen(
                                 uncheckedBorderColor = Color.Transparent
                             )
                         )
-                    }
-                }
-
-                // Changer le mot de passe
-                InfoCard {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { showChangePassword = true }.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Changer le mot de passe", style = MaterialTheme.typography.bodyLarge)
-                        Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
                     }
                 }
 
