@@ -24,9 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +34,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -62,6 +60,8 @@ import com.kevin.icc.ui.attendance.AttendanceFlow
 import com.kevin.icc.ui.attendance.StatsFlow
 import com.kevin.icc.ui.components.AppGlyph
 import com.kevin.icc.ui.components.AppIcon
+import com.kevin.icc.ui.components.InitialsAvatar
+import com.kevin.icc.ui.profile.ProfileScreen
 import com.kevin.icc.ui.navette.admin.AdminShuttlesScreen
 import com.kevin.icc.ui.navette.driver.DriverScreen
 import com.kevin.icc.ui.navette.passenger.PassengerScreen
@@ -73,9 +73,6 @@ import iccmobile.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,44 +87,18 @@ fun RootScreen(
     var immersive by remember { mutableStateOf(false) }
     val pendingScans by viewModel.pendingScans.collectAsStateWithLifecycle()
     val biometricEnabled by viewModel.isBiometricEnabled.collectAsStateWithLifecycle()
-    
-    var showLogoutConfirm by remember { mutableStateOf(false) }
 
-    if (showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showLogoutConfirm = false },
-            title = { Text(stringResource(Res.string.action_logout_confirm_title), fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text(stringResource(Res.string.action_logout_confirm_desc))
-                    Spacer(Modifier.height(24.dp))
-                    HorizontalDivider()
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { viewModel.toggleBiometric(!biometricEnabled) },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(stringResource(Res.string.settings_biometric_enable), style = MaterialTheme.typography.bodyMedium)
-                        Switch(
-                            checked = biometricEnabled,
-                            onCheckedChange = { viewModel.toggleBiometric(it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = IccColors.Blue)
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = onLogout) {
-                    Text(stringResource(Res.string.action_confirm), color = Color.Red, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
-            }
+    var showProfile by remember { mutableStateOf(false) }
+
+    if (showProfile) {
+        ProfileScreen(
+            session = session,
+            biometricEnabled = biometricEnabled,
+            onToggleBiometric = viewModel::toggleBiometric,
+            onLogout = onLogout,
+            onBack = { showProfile = false }
         )
+        return
     }
 
     Scaffold(
@@ -165,8 +136,8 @@ fun RootScreen(
                         }
                     },
                     actions = {
-                        TextButton(onClick = { showLogoutConfirm = true }) {
-                            Text(stringResource(Res.string.nav_logout), color = IccColors.Blue, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { showProfile = true }) {
+                            InitialsAvatar(name = session.user.displayName, sizeDp = 34)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors()
