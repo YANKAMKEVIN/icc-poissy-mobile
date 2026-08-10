@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -222,15 +225,16 @@ fun CheckInScreen(
                 }
             }
 
-            // Bottom action row
+            // Bottom action row — IntrinsicSize.Min + fillMaxHeight so every card matches the
+            // tallest one ("Saisie manuelle" wraps to 2 lines), instead of each sizing to its text.
             Row(
-                Modifier.fillMaxWidth().padding(16.dp),
+                Modifier.fillMaxWidth().padding(16.dp).height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ActionCard("✍️", stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f).testTag(TestTags.MANUAL_ENTRY_CARD)) { showManual = true }
-                ActionCard("⭐", stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f).testTag(TestTags.GUEST_ENTRY_CARD)) { showGuest = true }
-                ActionCard("🧒", stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f).testTag(TestTags.CHILD_ENTRY_CARD)) { viewModel.checkInChild() }
-                ActionCard(state.count.toString(), stringResource(Res.string.attendance_presents), IccColors.ScanCard, Color.White, Modifier.weight(1f).testTag(TestTags.SCAN_COUNT_BADGE), isCount = true) {}
+                ActionCard("✍️", stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.MANUAL_ENTRY_CARD)) { showManual = true }
+                ActionCard("⭐", stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.GUEST_ENTRY_CARD)) { showGuest = true }
+                ActionCard("🧒", stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f).fillMaxHeight().testTag(TestTags.CHILD_ENTRY_CARD)) { viewModel.checkInChild() }
+                ActionCard(state.count.toString(), stringResource(Res.string.attendance_presents), IccColors.ScanCard, Color.White, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.SCAN_COUNT_BADGE), isCount = true) {}
             }
         }
     }
@@ -259,7 +263,7 @@ private fun ActionCard(icon: String, label: String, bg: Color, fg: Color, modifi
     Column(
         modifier.scaleOnClick(onClick = onClick).clip(RoundedCornerShape(16.dp)).background(bg).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
         Text(icon, color = fg, fontWeight = FontWeight.Bold, style = if (isCount) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge)
         Text(label, color = fg, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

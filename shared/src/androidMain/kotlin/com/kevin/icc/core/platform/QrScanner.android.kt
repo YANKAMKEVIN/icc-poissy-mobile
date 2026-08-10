@@ -98,6 +98,10 @@ private fun CameraPreview(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 val previewView = PreviewView(ctx)
+                // COMPATIBLE = TextureView (in the normal view hierarchy) instead of the default
+                // PERFORMANCE SurfaceView, whose separate compositing layer overdraws adjacent
+                // Compose UI (the feedback banner above was getting clipped/half-hidden).
+                previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                 val providerFuture = ProcessCameraProvider.getInstance(ctx)
                 providerFuture.addListener({
                     runCatching {
