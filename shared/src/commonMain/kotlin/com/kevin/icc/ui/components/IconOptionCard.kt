@@ -40,6 +40,8 @@ fun IconOptionCard(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     vertical: Boolean = false,
+    /** Shorter vertical card (less padding + lower min height), to match the web app's phase buttons. */
+    compact: Boolean = false,
     selectedStyle: SelectedStyle = SelectedStyle.Navy,
     /** Optional vector glyph, tinted with the card's foreground; replaces the emoji when set. */
     iconContent: (@Composable (Color) -> Unit)? = null
@@ -66,15 +68,22 @@ fun IconOptionCard(
         .background(bg, shape)
         .then(if (border != null) Modifier.border(border, shape) else Modifier)
         .clickable(enabled = enabled) { onClick() }
-        .padding(vertical = if (vertical) 20.dp else 16.dp, horizontal = 14.dp)
+        .padding(
+            vertical = when { !vertical -> 16.dp; compact -> 12.dp; else -> 20.dp },
+            horizontal = 14.dp
+        )
 
     if (vertical) {
-        Column(base.heightIn(min = 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Column(
+            base.heightIn(min = if (compact) 64.dp else 96.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
             if (iconContent != null) iconContent(fg) else Text(icon, fontSize = 26.sp)
             Text(
                 label, color = fg, fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center, fontSize = 15.sp, lineHeight = 18.sp,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = if (compact) 4.dp else 8.dp)
             )
         }
     } else {

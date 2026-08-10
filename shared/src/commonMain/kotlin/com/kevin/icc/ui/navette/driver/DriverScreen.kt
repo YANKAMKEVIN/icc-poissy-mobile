@@ -3,8 +3,11 @@ package com.kevin.icc.ui.navette.driver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,27 +49,27 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
     ) {
         // GARE DE SERVICE
         Section("GARE DE SERVICE") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IconOptionCard("", "Gare de Poissy", state.stationId == 1, { viewModel.setStation(1) },
-                    Modifier.weight(1f), enabled = !state.active,
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active,
                     iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 20) })
                 IconOptionCard("", "Gare d'Achères-Ville", state.stationId == 2, { viewModel.setStation(2) },
-                    Modifier.weight(1f), enabled = !state.active,
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active,
                     iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 20) })
             }
         }
 
         // PHASE DU SERVICE
         Section("PHASE DU SERVICE") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IconOptionCard("", "Matin", state.phase == ShuttlePhase.Morning, { viewModel.setPhase(ShuttlePhase.Morning) },
-                    Modifier.weight(1f), enabled = !state.active, vertical = true, selectedStyle = SelectedStyle.Blue,
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true, compact = true, selectedStyle = SelectedStyle.Blue,
                     iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Sunrise, tint) })
                 IconOptionCard("", "Inter-culte", state.phase == ShuttlePhase.InterService, { viewModel.setPhase(ShuttlePhase.InterService) },
-                    Modifier.weight(1f), enabled = !state.active, vertical = true, selectedStyle = SelectedStyle.Blue,
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true, compact = true, selectedStyle = SelectedStyle.Blue,
                     iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Midday, tint) })
                 IconOptionCard("", "Fin de culte", state.phase == ShuttlePhase.AfterService, { viewModel.setPhase(ShuttlePhase.AfterService) },
-                    Modifier.weight(1f), enabled = !state.active, vertical = true, selectedStyle = SelectedStyle.Blue,
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true, compact = true, selectedStyle = SelectedStyle.Blue,
                     iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Sunset, tint) })
             }
         }

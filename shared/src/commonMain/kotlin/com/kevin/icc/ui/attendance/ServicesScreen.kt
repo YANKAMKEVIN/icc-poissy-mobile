@@ -203,9 +203,9 @@ private fun ServiceCard(
                 AttendanceGauge(present = present, capacity = service.capacity)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (canCheckIn) Text("Pointer", color = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue,
+                if (canCheckIn) Text("Scan", color = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue,
                     fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onCheckIn))
-                if (canMonitor) Text("Suivi", color = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue,
+                if (canMonitor) Text("Détails", color = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue,
                     fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onMonitor))
             }
         }

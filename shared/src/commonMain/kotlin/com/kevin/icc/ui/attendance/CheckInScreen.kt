@@ -15,7 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -111,7 +116,7 @@ fun CheckInScreen(
                         color = Dim, style = MaterialTheme.typography.labelSmall
                     )
                 }
-                Pill("⟳ Changer", onClick = onBack)
+                Pill("✕ Quitter", onClick = onBack)
             }
 
             AnimatedVisibility(
@@ -274,7 +279,12 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), 
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("Enregistrer un invité", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -324,7 +334,14 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
 private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Text("Saisie manuelle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             OutlinedTextField(
                 state.query, viewModel::onQueryChange,
@@ -333,7 +350,7 @@ private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDi
                 modifier = Modifier.fillMaxWidth().testTag(TestTags.MANUAL_SEARCH_FIELD)
             )
             LazyColumn(
-                modifier = Modifier.testTag(TestTags.MANUAL_SHEET_LIST),
+                modifier = Modifier.heightIn(max = 360.dp).testTag(TestTags.MANUAL_SHEET_LIST),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 items(state.results) { member ->

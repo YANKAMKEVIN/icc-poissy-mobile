@@ -6,18 +6,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin.icc.domain.model.StatsData
@@ -30,17 +24,14 @@ import com.kevin.icc.ui.components.LoadingState
 import com.kevin.icc.ui.components.UiState
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Stats tab: statistics with a link into the dark live-monitoring view. */
+/** Stats tab: attendance statistics. */
 @Composable
 fun StatsFlow() {
-    var live by remember { mutableStateOf(false) }
-    if (live) MonitoringLiveScreen(onBack = { live = false })
-    else StatsScreen(onOpenLive = { live = true })
+    StatsScreen()
 }
 
 @Composable
 fun StatsScreen(
-    onOpenLive: () -> Unit = {},
     viewModel: StatsViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -49,22 +40,16 @@ fun StatsScreen(
         UiState.Loading -> LoadingState()
         UiState.Empty -> EmptyState("Aucune donnée d'affluence.")
         is UiState.Error -> ErrorState(s.message, onRetry = viewModel::load)
-        is UiState.Content -> StatsContent(s.data, onOpenLive)
+        is UiState.Content -> StatsContent(s.data)
     }
 }
 
 @Composable
-private fun StatsContent(stats: StatsData, onOpenLive: () -> Unit) {
+private fun StatsContent(stats: StatsData) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Button(
-            onClick = onOpenLive,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0B1120)),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("🔴  Monitoring live") }
-
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Affluence par service", style = MaterialTheme.typography.titleMedium)
