@@ -105,18 +105,28 @@ class RootViewModel(
     }
 
     private fun restore() {
+        // Watchdog: the launch spinner (Restoring) has no controls, so we must never sit on it
+        // forever. If restore hasn't reached a decision (LoggedIn / BiometricLocked / LoggedOut)
+        // within the deadline — e.g. a wedged disk read after a reinstall — fall back to login.
+        val watchdog = viewModelScope.launch {
+            kotlinx.coroutines.delay(12_000)
+            if (_state.value is RootState.Restoring) {
+                Napier.w("Restore stuck on the launch screen — routing to login", tag = "Root")
+                _state.value = RootState.LoggedOut
+            }
+        }
         viewModelScope.launch {
             try {
                 // Perform the potentially heavy/blocking disk I/O and decryption off the main thread.
                 val restored = kotlinx.coroutines.withContext(ioDispatcher) {
                     authRepository.restoreSession()
                 }
-                
+
                 if (restored == null) {
                     _state.value = RootState.LoggedOut
                     return@launch
                 }
-                
+
                 // If biometric is enabled and available, lock the app first.
                 if (settings.isBiometricEnabled() && biometric.isAvailable()) {
                     _state.value = RootState.BiometricLocked
@@ -130,24 +140,36 @@ class RootViewModel(
             } catch (e: Exception) {
                 Napier.e("Critical failure during session restore", e, tag = "Root")
                 _state.value = RootState.LoggedOut
+            } finally {
+                // We've left the Restoring state (or errored out) — stop the watchdog.
+                watchdog.cancel()
             }
         }
     }
 
     fun unlockWithBiometric() {
         viewModelScope.launch {
-            val (title, subtitle) = biometricPrompt()
+            try {
+                val (title, subtitle) = biometricPrompt()
 
-            if (biometric.authenticate(title, subtitle)) {
-                val session = authRepository.currentSession
-                if (session != null) {
-                    proceedToLoggedIn(session)
+                if (biometric.authenticate(title, subtitle)) {
+                    val session = authRepository.currentSession
+                    if (session != null) {
+                        proceedToLoggedIn(session)
+                    } else {
+                        // This shouldn't happen if restore() was successful
+                        _state.value = RootState.LoggedOut
+                    }
                 } else {
-                    // This shouldn't happen if restore() was successful
-                    _state.value = RootState.LoggedOut
+                    // Stay on BiometricLocked state; user can tap a button to retry / log out.
+                    _state.value = RootState.BiometricLocked
                 }
-            } else {
-                // Stay on BiometricLocked state; user can tap a button to retry
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A failure loading the prompt strings or presenting the prompt must not wedge the
+                // app: fall back to the lock screen, which always offers Retry / Log out.
+                Napier.w("Biometric unlock failed", e, tag = "Root")
                 _state.value = RootState.BiometricLocked
             }
         }

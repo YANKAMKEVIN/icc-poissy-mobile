@@ -313,8 +313,9 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
             OutlinedTextField(
                 value = firstname, 
                 onValueChange = { firstname = it }, 
-                label = { Text("Prénom (optionnel)") }, 
-                singleLine = true, 
+                label = { Text("Prénom (optionnel)") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
@@ -323,8 +324,9 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
             OutlinedTextField(
                 value = lastname, 
                 onValueChange = { lastname = it }, 
-                label = { Text("Nom (optionnel)") }, 
-                singleLine = true, 
+                label = { Text("Nom (optionnel)") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
@@ -365,8 +367,9 @@ private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDi
             Text("Saisie manuelle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             OutlinedTextField(
                 state.query, viewModel::onQueryChange,
-                label = { Text(stringResource(Res.string.attendance_search_hint)) }, 
-                singleLine = true, 
+                label = { Text(stringResource(Res.string.attendance_search_hint)) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().testTag(TestTags.MANUAL_SEARCH_FIELD)
             )
             LazyColumn(

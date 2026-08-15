@@ -3,7 +3,7 @@
 
     <!-- Auth -->
     <string name="login_title">Connexion serviteur</string>
-    <string name="login_username_label">Identifiant ou email</string>
+    <string name="login_username_label">Identifiant / Email</string>
     <string name="login_password_label">Mot de passe</string>
     <string name="login_button">Se connecter</string>
     <string name="login_error_invalid_email">Format d''email invalide</string>

@@ -49,6 +49,7 @@ fun AdaptiveTextField(
             onValueChange = onValueChange,
             label = { Text(label) },
             singleLine = singleLine,
+            shape = RoundedCornerShape(16.dp),
             isError = isError,
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,

@@ -22,6 +22,11 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
@@ -254,34 +260,35 @@ fun ProfileScreen(
                 }
                 Spacer(Modifier.height(16.dp))
             } else {
-                // Infos (read-only)
+                // INFORMATIONS
+                SectionHeader("Informations")
                 InfoCard {
-                    InfoRow("Email", user.email)
-                    HorizontalDivider()
-                    InfoRow("Téléphone", user.phone)
-                    HorizontalDivider()
-                    InfoRow("Genre", genderLabel(user.gender))
+                    InfoRow(Icons.Outlined.Email, "Email", user.email)
+                    HorizontalDivider(Modifier.padding(start = 52.dp))
+                    InfoRow(Icons.Outlined.Phone, "Téléphone", user.phone)
+                    HorizontalDivider(Modifier.padding(start = 52.dp))
+                    InfoRow(Icons.Outlined.Person, "Genre", genderLabel(user.gender))
                 }
 
-                // Changer le mot de passe
+                // SÉCURITÉ (mot de passe + biométrie regroupés)
+                SectionHeader("Sécurité")
                 InfoCard {
                     Row(
                         Modifier.fillMaxWidth().clickable { showChangePassword = true }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text("Changer le mot de passe", style = MaterialTheme.typography.bodyLarge)
+                        Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Changer le mot de passe", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                         Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
                     }
-                }
-
-                // Réglages : biométrie
-                InfoCard {
+                    HorizontalDivider(Modifier.padding(start = 52.dp))
                     Row(
                         Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Column(Modifier.weight(1f)) {
                             Text("Déverrouillage biométrique", style = MaterialTheme.typography.bodyLarge)
                             Text(
@@ -293,11 +300,10 @@ fun ProfileScreen(
                         Switch(
                             checked = biometricEnabled,
                             onCheckedChange = onToggleBiometric,
-                            // Clean iOS-like pill: white thumb, blue/grey track, no border/icon.
                             thumbContent = null,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = IccColors.Blue,
+                                checkedTrackColor = Color(0xFF34C759), // iOS system green
                                 checkedBorderColor = Color.Transparent,
                                 uncheckedThumbColor = Color.White,
                                 uncheckedTrackColor = Color(0xFFB9BEC7),
@@ -307,7 +313,7 @@ fun ProfileScreen(
                     }
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = { showLogoutConfirm = true },
                     modifier = Modifier.fillMaxWidth()
@@ -336,6 +342,17 @@ private fun AvatarActionRow(
 }
 
 @Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
+    )
+}
+
+@Composable
 private fun InfoCard(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -344,32 +361,44 @@ private fun InfoCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun InfoRow(label: String, value: String?) {
+private fun InfoRow(icon: ImageVector, label: String, value: String?) {
     Row(
         Modifier.fillMaxWidth().padding(16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            value?.takeIf { it.isNotBlank() } ?: "—",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold
-        )
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                value?.takeIf { it.isNotBlank() } ?: "—",
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
 @Composable
 private fun RoleChip(role: String) {
+    val color = roleColor(role)
     Text(
         roleLabel(role),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
-        color = IccColors.Blue,
+        color = color,
         modifier = Modifier.clip(RoundedCornerShape(8.dp))
-            .background(IccColors.Blue.copy(alpha = 0.12f))
+            .background(color.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     )
+}
+
+private fun roleColor(role: String): Color = when (role) {
+    Roles.STAR -> IccColors.Gold
+    Roles.ADMIN -> Color(0xFF7B4DD6)
+    Roles.AIDE -> IccColors.Teal
+    Roles.USER -> IccColors.Blue
+    else -> IccColors.Blue
 }
 
 private fun roleLabel(role: String): String = when (role) {
