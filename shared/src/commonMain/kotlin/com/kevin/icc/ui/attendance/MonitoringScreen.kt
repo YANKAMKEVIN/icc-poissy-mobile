@@ -13,8 +13,12 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +32,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import com.kevin.icc.ui.components.AnimatedNumber
 import com.kevin.icc.ui.components.AttendanceGauge
+import com.kevin.icc.ui.components.BarDatum
+import com.kevin.icc.ui.components.ChartDetailDialog
+import com.kevin.icc.ui.components.ChartKind
+import com.kevin.icc.ui.components.ChartSeries
 import com.kevin.icc.ui.components.ErrorState
 import com.kevin.icc.ui.components.IconStatTile
 import com.kevin.icc.ui.components.shimmer
@@ -44,6 +52,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+
+/** Uniform height for the affluence stat tiles so all cards match (some labels wrap to 2 lines). */
+private val TILE_HEIGHT = 88.dp
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -113,8 +124,8 @@ private fun Dashboard(m: Monitoring, timeline: TimelineState) {
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconStatTile("👥", m.total.toString(), "Total", StatAccents.Navy, Modifier.weight(1f))
-                IconStatTile("📊", m.pct?.let { "$it %" } ?: "—", "Remplissage", StatAccents.Blue, Modifier.weight(1f))
+                IconStatTile("👥", m.total.toString(), "Total", StatAccents.Navy, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile("📊", m.pct?.let { "$it %" } ?: "—", "Remplissage", StatAccents.Blue, Modifier.weight(1f).height(TILE_HEIGHT))
             }
         }
         item {
@@ -128,14 +139,14 @@ private fun Dashboard(m: Monitoring, timeline: TimelineState) {
         item { AffluenceGraphCard(timeline) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconStatTile("🧑", m.adults.toString(), "Adultes", StatAccents.Navy, Modifier.weight(1f))
-                IconStatTile("🧒", m.children.toString(), "Enfants", StatAccents.Orange, Modifier.weight(1f))
+                IconStatTile("🧑", m.adults.toString(), "Adultes", StatAccents.Navy, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile("🧒", m.children.toString(), "Enfants", StatAccents.Orange, Modifier.weight(1f).height(TILE_HEIGHT))
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconStatTile("⚡", m.recent.toString(), "Récents (10 min)", StatAccents.Green, Modifier.weight(1f))
-                IconStatTile("⭐", m.firstVisit.toString(), "1res visites", StatAccents.Violet, Modifier.weight(1f))
+                IconStatTile("⚡", m.recent.toString(), "Récents (10 min)", StatAccents.Green, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile("⭐", m.firstVisit.toString(), "1res visites", StatAccents.Violet, Modifier.weight(1f).height(TILE_HEIGHT))
             }
         }
         if (m.recentScans.isNotEmpty()) {
@@ -178,7 +189,22 @@ private fun AffluenceGraphCard(timeline: TimelineState) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        ArrivalChart(timeline.buckets)
+                        var showDetail by remember { mutableStateOf(false) }
+                        ArrivalChart(
+                            timeline.buckets,
+                            modifier = Modifier.clickable { showDetail = true }
+                        )
+                        if (showDetail) {
+                            ChartDetailDialog(
+                                title = "Affluence dans le temps",
+                                series = listOf(
+                                    ChartSeries("timeline", "", timeline.buckets.map { BarDatum(it.time, it.count) })
+                                ),
+                                kind = ChartKind.Bar,
+                                subtitle = "Arrivées par tranche horaire",
+                                onDismiss = { showDetail = false }
+                            )
+                        }
                     }
             }
         }

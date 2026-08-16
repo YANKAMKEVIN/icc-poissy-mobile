@@ -3,6 +3,7 @@ package com.kevin.icc.ui.attendance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,9 @@ import com.kevin.icc.domain.model.StatSeries
 import com.kevin.icc.ui.components.AreaChart
 import com.kevin.icc.ui.components.BarChart
 import com.kevin.icc.ui.components.BarDatum
+import com.kevin.icc.ui.components.ChartDetailDialog
+import com.kevin.icc.ui.components.ChartKind
+import com.kevin.icc.ui.components.ChartSeries
 import com.kevin.icc.ui.components.EmptyState
 import com.kevin.icc.ui.components.ErrorState
 import com.kevin.icc.ui.components.LoadingState
@@ -62,8 +66,28 @@ fun StatsScreen(
 private val seriesOrder = listOf("all", "first", "second", "ejp")
 private val culteOrder = listOf("first", "second", "ejp")
 
+private data class ChartDetail(
+    val title: String,
+    val series: List<ChartSeries>,
+    val kind: ChartKind,
+    val initialKey: String? = null,
+    val subtitle: String? = null
+)
+
 @Composable
 private fun StatsContent(stats: AttendanceStatsResponse) {
+    var detail by remember { mutableStateOf<ChartDetail?>(null) }
+    detail?.let { d ->
+        ChartDetailDialog(
+            title = d.title,
+            series = d.series,
+            kind = d.kind,
+            initialKey = d.initialKey,
+            subtitle = d.subtitle,
+            onDismiss = { detail = null }
+        )
+    }
+
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(16.dp)
@@ -93,11 +117,15 @@ private fun StatsContent(stats: AttendanceStatsResponse) {
         val fallback = StatSeries(label = "Tous les cultes", labels = stats.sunday.labels, data = stats.sunday.data)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Participation par dimanche", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                ChartCardTitle("Participation par dimanche")
 
                 var selected by remember(available) { mutableStateOf(available.firstOrNull()?.first ?: "all") }
                 if (available.size > 1) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Single row that scrolls horizontally so no filter chip gets clipped at the card edge.
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         available.forEach { (key, s) ->
                             SeriesChip(s.label, key == selected) { selected = key }
                         }
@@ -105,7 +133,24 @@ private fun StatsContent(stats: AttendanceStatsResponse) {
                 }
                 val current = available.firstOrNull { it.first == selected }?.second ?: fallback
                 if (current.data.isEmpty()) Placeholder()
-                else AreaChart(current.labels.zip(current.data) { l, v -> BarDatum(l, v) })
+                else {
+                    val points = current.labels.zip(current.data) { l, v -> BarDatum(l, v) }
+                    // Enlarged view carries every available series so it can be switched in place.
+                    val detailSeries = available
+                        .map { (key, s) -> ChartSeries(key, s.label, s.labels.zip(s.data) { l, v -> BarDatum(l, v) }) }
+                        .ifEmpty { listOf(ChartSeries("all", fallback.label, points)) }
+                    AreaChart(
+                        points,
+                        modifier = Modifier.clickable {
+                            detail = ChartDetail(
+                                title = "Participation par dimanche",
+                                series = detailSeries,
+                                kind = ChartKind.Area,
+                                initialKey = selected
+                            )
+                        }
+                    )
+                }
             }
         }
 
@@ -125,11 +170,40 @@ private fun StatsContent(stats: AttendanceStatsResponse) {
         if (stats.weekday.data.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Cultes en semaine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    BarChart(stats.weekday.labels.zip(stats.weekday.data) { l, v -> BarDatum(l, v) })
+                    ChartCardTitle("Cultes en semaine")
+                    val bars = stats.weekday.labels.zip(stats.weekday.data) { l, v -> BarDatum(l, v) }
+                    BarChart(
+                        bars,
+                        modifier = Modifier.clickable {
+                            detail = ChartDetail(
+                                title = "Cultes en semaine",
+                                series = listOf(ChartSeries("weekday", "", bars)),
+                                kind = ChartKind.Bar
+                            )
+                        }
+                    )
                 }
             }
         }
+    }
+}
+
+/** Chart card header: title + a discreet "tap to enlarge" affordance. */
+@Composable
+private fun ChartCardTitle(title: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            "Agrandir ⤢",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = IccColors.Blue
+        )
     }
 }
 
