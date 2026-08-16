@@ -34,6 +34,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +85,11 @@ fun RootScreen(
     viewModel: RootViewModel = koinViewModel()
 ) {
     val tabs = remember(session) { availableTabs(session) }
+    // In prod a user may end up with no tabs (Navette hidden + no capability): show a stub, not a crash.
+    if (tabs.isEmpty()) {
+        NoAccessScreen(onLogout = onLogout)
+        return
+    }
     var selected by remember(tabs) { mutableStateOf(tabs.first()) }
     // Check-in is a full-screen (scan) experience: hide the app bar + tab bar while it's open.
     var immersive by remember { mutableStateOf(false) }
@@ -198,6 +205,29 @@ fun RootScreen(
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
+        }
+    }
+}
+
+/** Shown when the signed-in user has no available section (e.g. prod user without capabilities). */
+@Composable
+private fun NoAccessScreen(onLogout: () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "Aucune section disponible",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Votre compte n'a accès à aucune section pour le moment.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(20.dp))
+            TextButton(onClick = onLogout) { Text(stringResource(Res.string.nav_logout)) }
         }
     }
 }

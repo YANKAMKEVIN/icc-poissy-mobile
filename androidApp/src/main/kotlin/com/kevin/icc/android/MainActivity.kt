@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.kevin.icc.App
 import com.kevin.icc.core.logging.initLogger
 import com.kevin.icc.core.platform.AndroidContextProvider
+import com.kevin.icc.core.platform.AppBuildConfig
 import com.kevin.icc.core.platform.AndroidPermissions
 import kotlinx.coroutines.CompletableDeferred
 
@@ -27,6 +28,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AndroidContextProvider.initialize(this)
+        AppBuildConfig.isDevEnvironment = BuildConfig.FLAVOR == "dev"
         initLogger()
 
         // Bridge suspend permission requests (e.g. driver GPS) to the system prompt.

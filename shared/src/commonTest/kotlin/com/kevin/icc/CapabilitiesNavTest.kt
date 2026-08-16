@@ -25,33 +25,53 @@ private fun session(
 class CapabilitiesNavTest {
 
     @Test
-    fun plainUserOnlySeesPassenger() {
-        val tabs = availableTabs(session())
+    fun debugPlainUserOnlySeesPassenger() {
+        val tabs = availableTabs(session(), navetteEnabled = true)
         assertEquals(listOf(AppTab.Passenger), tabs)
     }
 
     @Test
+    fun prodPlainUserHasNoTabs() {
+        // Navette (Passenger) is hidden in prod; a user with no capability ends up with no tabs.
+        val tabs = availableTabs(session(), navetteEnabled = false)
+        assertTrue(tabs.isEmpty())
+    }
+
+    @Test
+    fun prodHidesNavetteButKeepsAttendance() {
+        val tabs = availableTabs(
+            session(capabilities = Capabilities(scan = true)),
+            navetteEnabled = false
+        )
+        assertFalse(AppTab.Passenger in tabs)
+        assertTrue(AppTab.Attendance in tabs)
+    }
+
+    @Test
     fun usherSeesAttendance() {
-        val tabs = availableTabs(session(roles = listOf(Roles.STAR), capabilities = Capabilities(scan = true)))
+        val tabs = availableTabs(
+            session(roles = listOf(Roles.STAR), capabilities = Capabilities(scan = true)),
+            navetteEnabled = true
+        )
         assertTrue(AppTab.Attendance in tabs)
         assertFalse(AppTab.Driver in tabs)
     }
 
     @Test
     fun driverSeesDriveTab() {
-        val tabs = availableTabs(session(capabilities = Capabilities(navetteDrive = true)))
+        val tabs = availableTabs(session(capabilities = Capabilities(navetteDrive = true)), navetteEnabled = true)
         assertTrue(AppTab.Driver in tabs)
     }
 
     @Test
     fun adminSeesSupervision() {
-        val tabs = availableTabs(session(roles = listOf(Roles.USER, Roles.ADMIN)))
+        val tabs = availableTabs(session(roles = listOf(Roles.USER, Roles.ADMIN)), navetteEnabled = true)
         assertTrue(AppTab.AdminShuttles in tabs)
     }
 
     @Test
     fun viewerSeesAttendanceWithoutScan() {
-        val tabs = availableTabs(session(capabilities = Capabilities(affluenceView = true)))
+        val tabs = availableTabs(session(capabilities = Capabilities(affluenceView = true)), navetteEnabled = true)
         assertTrue(AppTab.Attendance in tabs)
     }
 }
