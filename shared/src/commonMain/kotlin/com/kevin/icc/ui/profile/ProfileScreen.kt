@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,6 +65,7 @@ import com.kevin.icc.core.platform.rememberImagePicker
 import com.kevin.icc.data.api.UpdateMeRequest
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.domain.model.Roles
+import com.kevin.icc.ui.components.AdaptiveAlertDialog
 import com.kevin.icc.ui.components.AdaptiveTextField
 import com.kevin.icc.ui.components.Avatar
 import com.kevin.icc.ui.theme.IccColors
@@ -113,18 +113,13 @@ fun ProfileScreen(
     PlatformBackHandler { if (editing) cancelEdit() else onBack() }
 
     if (showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { showLogoutConfirm = false },
-            title = { Text("Se déconnecter ?", fontWeight = FontWeight.Bold) },
-            text = { Text("Vous devrez vous reconnecter pour accéder à l'application.") },
-            confirmButton = {
-                TextButton(onClick = onLogout) {
-                    Text("Se déconnecter", color = Color.Red, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) { Text("Annuler") }
-            }
+        AdaptiveAlertDialog(
+            title = "Se déconnecter ?",
+            message = "Vous devrez vous reconnecter pour accéder à l'application.",
+            confirmText = "Se déconnecter",
+            confirmDestructive = true,
+            onConfirm = onLogout,
+            onDismiss = { showLogoutConfirm = false }
         )
     }
 
