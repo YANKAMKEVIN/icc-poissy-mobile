@@ -1,6 +1,7 @@
 package com.kevin.icc.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -31,7 +32,8 @@ fun InitialsAvatar(
 
     val bg = avatarColor(name)
     Box(
-        modifier.size(sizeDp.dp).clip(CircleShape).background(bg),
+        modifier.size(sizeDp.dp).clip(CircleShape).background(bg)
+            .border(1.5.dp, Color.White.copy(alpha = 0.5f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(

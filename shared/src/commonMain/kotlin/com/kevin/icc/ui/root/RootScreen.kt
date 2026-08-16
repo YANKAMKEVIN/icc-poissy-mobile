@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.testTag
 import com.kevin.icc.core.platform.isIOS
 import com.kevin.icc.core.platform.PlatformBackHandler
+import com.kevin.icc.ui.components.EmptyState
 import com.kevin.icc.ui.components.TestTags
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.ui.components.GlassContainer
@@ -212,24 +213,10 @@ fun RootScreen(
 /** Shown when the signed-in user has no available section (e.g. prod user without capabilities). */
 @Composable
 private fun NoAccessScreen(onLogout: () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                "Aucune section disponible",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Votre compte n'a accès à aucune section pour le moment.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(20.dp))
-            TextButton(onClick = onLogout) { Text(stringResource(Res.string.nav_logout)) }
-        }
-    }
+    EmptyState(
+        message = "Aucune section disponible pour votre compte pour le moment.",
+        action = { TextButton(onClick = onLogout) { Text(stringResource(Res.string.nav_logout)) } }
+    )
 }
 
 /**

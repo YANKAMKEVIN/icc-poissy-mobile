@@ -4,14 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +35,7 @@ import com.kevin.icc.core.platform.isIOS
 import com.kevin.icc.domain.model.AttendanceStatsResponse
 import com.kevin.icc.domain.model.CulteAverage
 import com.kevin.icc.domain.model.StatSeries
+import com.kevin.icc.ui.components.AnimatedNumber
 import com.kevin.icc.ui.components.AreaChart
 import com.kevin.icc.ui.components.BarChart
 import com.kevin.icc.ui.components.BarDatum
@@ -40,6 +46,7 @@ import com.kevin.icc.ui.components.EmptyState
 import com.kevin.icc.ui.components.ErrorState
 import com.kevin.icc.ui.components.LoadingState
 import com.kevin.icc.ui.components.UiState
+import com.kevin.icc.ui.components.scaleOnClick
 import com.kevin.icc.ui.theme.IccColors
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -94,21 +101,24 @@ private fun StatsContent(stats: AttendanceStatsResponse) {
             .padding(bottom = if (isIOS) 108.dp else 0.dp), // clear the floating iOS tab bar
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Summary tiles
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Summary tiles — equal height (IntrinsicSize) so wrapping labels don't unbalance them.
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             StatTile(
                 value = stats.lastSunday?.total?.toString() ?: "—",
                 label = "Dernier dimanche",
                 hint = stats.lastSunday?.date?.let(::prettyDate),
                 accent = IccColors.Blue,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
             StatTile(
                 value = stats.uniqueAttendees?.toString() ?: "—",
                 label = "Participants uniques",
                 hint = "sur la période",
                 accent = IccColors.Navy,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
 
@@ -141,7 +151,7 @@ private fun StatsContent(stats: AttendanceStatsResponse) {
                         .ifEmpty { listOf(ChartSeries("all", fallback.label, points)) }
                     AreaChart(
                         points,
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.scaleOnClick {
                             detail = ChartDetail(
                                 title = "Participation par dimanche",
                                 series = detailSeries,
@@ -161,7 +171,12 @@ private fun StatsContent(stats: AttendanceStatsResponse) {
                     Text("Moyenne par culte", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     val ordered = culteOrder.mapNotNull { k -> stats.cultes[k]?.let { k to it } } +
                         stats.cultes.filterKeys { it !in culteOrder }.toList()
-                    ordered.forEach { (_, culte) -> CulteRow(culte) }
+                    ordered.forEachIndexed { i, (_, culte) ->
+                        CulteRow(culte)
+                        if (i < ordered.lastIndex) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        }
+                    }
                 }
             }
         }
@@ -174,7 +189,7 @@ private fun StatsContent(stats: AttendanceStatsResponse) {
                     val bars = stats.weekday.labels.zip(stats.weekday.data) { l, v -> BarDatum(l, v) }
                     BarChart(
                         bars,
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.scaleOnClick {
                             detail = ChartDetail(
                                 title = "Cultes en semaine",
                                 series = listOf(ChartSeries("weekday", "", bars)),
@@ -211,7 +226,12 @@ private fun ChartCardTitle(title: String) {
 private fun StatTile(value: String, label: String, hint: String?, accent: Color, modifier: Modifier = Modifier) {
     Card(modifier) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = accent)
+            val intValue = value.toIntOrNull()
+            if (intValue != null) {
+                AnimatedNumber(intValue, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = accent)
+            } else {
+                Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = accent)
+            }
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -238,11 +258,19 @@ private fun CulteRow(culte: CulteAverage) {
         Column(Modifier.weight(1f)) {
             Text(culte.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             culte.trend?.let { t ->
-                Text(
-                    "${trendArrow(t.colorClass)} ${t.label}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = trendColor(t.colorClass)
-                )
+                val tc = trendColor(t.colorClass)
+                Box(
+                    Modifier.padding(top = 2.dp).clip(RoundedCornerShape(20.dp))
+                        .background(tc.copy(alpha = 0.12f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        "${trendArrow(t.colorClass)} ${t.label}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tc
+                    )
+                }
             }
         }
         Column(horizontalAlignment = Alignment.End) {

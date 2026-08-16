@@ -37,6 +37,7 @@ import com.kevin.icc.ui.components.ChartDetailDialog
 import com.kevin.icc.ui.components.ChartKind
 import com.kevin.icc.ui.components.ChartSeries
 import com.kevin.icc.ui.components.ErrorState
+import com.kevin.icc.ui.components.InitialsAvatar
 import com.kevin.icc.ui.components.IconStatTile
 import com.kevin.icc.ui.components.shimmer
 import com.kevin.icc.ui.components.PollingEffect
@@ -151,14 +152,23 @@ private fun Dashboard(m: Monitoring, timeline: TimelineState) {
         }
         if (m.recentScans.isNotEmpty()) {
             item {
-                Text("Derniers pointages", style = MaterialTheme.typography.titleMedium)
+                Text("Derniers pointages", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             items(m.recentScans) { scan ->
                 ListItem(
-                    headlineContent = { Text(scan.name) },
-                    trailingContent = { scan.time?.let { Text(it) } }
+                    leadingContent = { InitialsAvatar(name = scan.name, sizeDp = 36) },
+                    headlineContent = { Text(scan.name, fontWeight = FontWeight.SemiBold) },
+                    trailingContent = {
+                        scan.time?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 )
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             }
         }
     }

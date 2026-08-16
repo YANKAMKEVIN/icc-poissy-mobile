@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.TextStyle
@@ -79,10 +83,27 @@ fun ChartDetailDialog(
     val current = safeSeries.firstOrNull { it.key == selectedKey } ?: safeSeries.first()
     val data = current.data
     val multi = safeSeries.size > 1
+    val accent = if (multi) seriesAccent(current.key) else MaterialTheme.colorScheme.primary
+
+    // Subtle fade + scale entrance.
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val appear by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(durationMillis = 220, easing = EaseOutCubic),
+        label = "dialogAppear"
+    )
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Surface(
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = appear
+                scaleX = 0.98f + 0.02f * appear
+                scaleY = 0.98f + 0.02f * appear
+            },
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -107,7 +128,7 @@ fun ChartDetailDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         safeSeries.forEach { s ->
-                            ChartSeriesChip(s.label, s.key == selectedKey) { selectedKey = s.key }
+                            ChartSeriesChip(s.label, s.key == selectedKey, seriesAccent(s.key)) { selectedKey = s.key }
                         }
                     }
                 }
@@ -124,7 +145,7 @@ fun ChartDetailDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        DetailedChart(data = data, kind = kind, valueSuffix = valueSuffix)
+                        DetailedChart(data = data, kind = kind, valueSuffix = valueSuffix, accent = accent)
                     }
                 }
             }
@@ -132,9 +153,17 @@ fun ChartDetailDialog(
     }
 }
 
+/** Per-series accent so switching series gives an immediate visual cue. */
+private fun seriesAccent(key: String): Color = when (key) {
+    "first" -> Color(0xFF7C5CFC)   // violet
+    "second" -> Color(0xFF0EA5A5)  // teal
+    "ejp" -> Color(0xFFF59E0B)     // amber
+    else -> com.kevin.icc.ui.theme.IccColors.Blue
+}
+
 @Composable
-private fun ChartSeriesChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val bg = if (selected) com.kevin.icc.ui.theme.IccColors.Blue else MaterialTheme.colorScheme.surfaceVariant
+private fun ChartSeriesChip(label: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
+    val bg = if (selected) accent else MaterialTheme.colorScheme.surfaceVariant
     val fg = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     Text(
         label,
@@ -186,9 +215,8 @@ private fun SummaryCell(label: String, value: String, modifier: Modifier = Modif
 }
 
 @Composable
-private fun DetailedChart(data: List<BarDatum>, kind: ChartKind, valueSuffix: String) {
+private fun DetailedChart(data: List<BarDatum>, kind: ChartKind, valueSuffix: String, accent: Color) {
     val measurer = rememberTextMeasurer()
-    val accent = MaterialTheme.colorScheme.primary
     val peakColor = com.kevin.icc.ui.theme.IccColors.Navy
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
     val axisTextColor = MaterialTheme.colorScheme.onSurfaceVariant

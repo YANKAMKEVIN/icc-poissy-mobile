@@ -6,5 +6,5 @@ import androidx.compose.runtime.Composable
 /** iOS: the light "grouped" palette. The system font is already San Francisco. */
 @Composable
 actual fun IccTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = IosColorScheme, content = content)
+    MaterialTheme(colorScheme = IosColorScheme, shapes = AppShapes, content = content)
 }

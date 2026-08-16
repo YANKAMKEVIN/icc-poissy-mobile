@@ -82,12 +82,12 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
         // DESTINATION
         Section("DESTINATION — mettre à jour à chaque trajet") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     IconOptionCard("", "Je vais à\nl'Église", state.direction == ShuttleDirection.StationToChurch,
-                        { viewModel.setDirection(ShuttleDirection.StationToChurch) }, Modifier.weight(1f), enabled = !state.active, vertical = true,
+                        { viewModel.setDirection(ShuttleDirection.StationToChurch) }, Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true,
                         iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Church, tint, sizeDp = 28) })
                     IconOptionCard("", "Je vais à\nla Gare", state.direction == ShuttleDirection.ChurchToStation,
-                        { viewModel.setDirection(ShuttleDirection.ChurchToStation) }, Modifier.weight(1f), enabled = !state.active, vertical = true,
+                        { viewModel.setDirection(ShuttleDirection.ChurchToStation) }, Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true,
                         iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 28) })
                 }
                 IconOptionCard("", "En attente", state.direction == ShuttleDirection.Waiting,

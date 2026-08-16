@@ -43,9 +43,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 
@@ -108,7 +113,7 @@ private fun FeedContent(
         state = scrollState,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Temps d'attente", style = MaterialTheme.typography.titleMedium) }
+        item { Text("Temps d'attente", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         items(feed.stations) { station -> StationCard(feed, station, onClick = { onStationClick(station) }) }
         item {
             val count = feed.buses.size
@@ -125,7 +130,14 @@ private fun FeedContent(
 @Composable
 private fun StationCard(feed: PassengerFeed, station: StationWait, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().scaleOnClick(onClick = onClick)) {
-        Column(Modifier.padding(16.dp)) {
+      Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+        // Status dot: green = a shuttle is active for this station, grey = none.
+        Box(
+            Modifier.padding(top = 6.dp).size(10.dp).clip(CircleShape)
+                .background(if (station.active) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
             Text(stationLabel(feed, station.stationId), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
             val subtitle = when {
                 !station.active -> "Aucune navette active"
@@ -153,6 +165,7 @@ private fun StationCard(feed: PassengerFeed, station: StationWait, onClick: () -
                 )
             }
         }
+      }
     }
 }
 

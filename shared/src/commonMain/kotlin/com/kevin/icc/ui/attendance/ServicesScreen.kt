@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,11 +35,14 @@ import com.kevin.icc.domain.model.Service
 import com.kevin.icc.domain.model.WeekGroup
 import com.kevin.icc.domain.model.WeekSummary
 import com.kevin.icc.ui.components.AttendanceGauge
+import com.kevin.icc.ui.components.scaleOnClick
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 
@@ -52,10 +56,10 @@ fun WeekPickerScreen(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Choisir une semaine", style = MaterialTheme.typography.titleMedium) }
+        item { Text("Choisir une semaine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         items(weeks) { week ->
             Card(
-                modifier = Modifier.fillMaxWidth().clickable { onWeekSelected(week) }
+                modifier = Modifier.fillMaxWidth().scaleOnClick { onWeekSelected(week) }
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(week.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -202,24 +206,47 @@ private fun ServiceCard(
             if (present != null && !isClosest) {
                 AttendanceGauge(present = present, capacity = service.capacity)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (canCheckIn) Text("Scan", color = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onCheckIn))
-                if (canMonitor) Text("Détails", color = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onMonitor))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val actionColor = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue
+                if (canCheckIn) ServiceAction(Icons.Outlined.QrCodeScanner, "Scan", actionColor, onCheckIn)
+                if (canMonitor) ServiceAction(Icons.Outlined.BarChart, "Détails", actionColor, onMonitor)
             }
         }
     }
 }
 
 @Composable
+private fun ServiceAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Text(label, color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
 private fun ProchainBadge() {
+    // Solid white pill with blue text: pops on the blue "closest service" card.
     Box(
         Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = 0.25f))
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.White)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
-        Text("PROCHAIN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(
+            "PROCHAIN",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = com.kevin.icc.ui.theme.IccColors.Blue
+        )
     }
 }
