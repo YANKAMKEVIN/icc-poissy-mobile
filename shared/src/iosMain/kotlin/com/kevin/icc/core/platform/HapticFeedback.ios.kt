@@ -2,9 +2,11 @@ package com.kevin.icc.core.platform
 
 import platform.UIKit.UINotificationFeedbackGenerator
 import platform.UIKit.UINotificationFeedbackType
+import platform.UIKit.UISelectionFeedbackGenerator
 
 private class IosHapticFeedback : HapticFeedback {
     private val generator = UINotificationFeedbackGenerator()
+    private val selectionGenerator = UISelectionFeedbackGenerator()
 
     override fun success() {
         generator.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
@@ -16,6 +18,10 @@ private class IosHapticFeedback : HapticFeedback {
 
     override fun warning() {
         generator.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeWarning)
+    }
+
+    override fun selection() {
+        selectionGenerator.selectionChanged()
     }
 }
 
