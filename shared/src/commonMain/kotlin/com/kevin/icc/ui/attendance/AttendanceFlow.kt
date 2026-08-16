@@ -6,9 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import com.kevin.icc.core.platform.PlatformBackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +28,7 @@ import com.kevin.icc.ui.components.EmptyState
 import com.kevin.icc.ui.components.ErrorState
 import com.kevin.icc.ui.components.LoadingState
 import com.kevin.icc.ui.components.UiState
+import com.kevin.icc.ui.components.pushTransform
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -41,6 +40,14 @@ private sealed interface AttendanceStep {
     data class WeekServices(val week: WeekGroup) : AttendanceStep
     data class CheckIn(val service: Service) : AttendanceStep
     data class Monitor(val service: Service) : AttendanceStep
+}
+
+/** Navigation depth, to pick the push (forward) vs pop (back) transition direction. */
+private fun stepDepth(step: AttendanceStep): Int = when (step) {
+    AttendanceStep.WeekPicker -> 0
+    is AttendanceStep.WeekServices -> 1
+    is AttendanceStep.CheckIn -> 2
+    is AttendanceStep.Monitor -> 2
 }
 
 /** Affluence navigation: pick a week, then a culte of that week, then check-in or monitor it. */
@@ -70,12 +77,12 @@ fun AttendanceFlow(
 
     AnimatedContent(
         targetState = step,
-        transitionSpec = { fadeIn() togetherWith fadeOut() }
+        transitionSpec = { pushTransform(forward = stepDepth(targetState) >= stepDepth(initialState)) }
     ) { current ->
         when (current) {
             AttendanceStep.WeekPicker -> when (val s = state) {
                 UiState.Loading -> AttendanceLoadingScreen()
-                UiState.Empty -> EmptyState("Aucun culte disponible.")
+                UiState.Empty -> EmptyState("Aucun culte disponible.", icon = androidx.compose.material.icons.Icons.Outlined.CalendarMonth)
                 is UiState.Error -> ErrorState(s.message, onRetry = viewModel::load)
                 is UiState.Content -> WeekPickerScreen(
                     weeks = groupServicesByWeek(s.data.services),

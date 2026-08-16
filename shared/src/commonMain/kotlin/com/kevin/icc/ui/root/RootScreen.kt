@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.testTag
 import com.kevin.icc.core.platform.isIOS
 import com.kevin.icc.core.platform.PlatformBackHandler
+import androidx.compose.material.icons.outlined.Lock
 import com.kevin.icc.ui.components.EmptyState
 import com.kevin.icc.ui.components.TestTags
 import com.kevin.icc.domain.model.AuthSession
@@ -215,6 +216,7 @@ fun RootScreen(
 private fun NoAccessScreen(onLogout: () -> Unit) {
     EmptyState(
         message = "Aucune section disponible pour votre compte pour le moment.",
+        icon = androidx.compose.material.icons.Icons.Outlined.Lock,
         action = { TextButton(onClick = onLogout) { Text(stringResource(Res.string.nav_logout)) } }
     )
 }

@@ -36,6 +36,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +86,17 @@ fun ChangePasswordScreen(
     }
     val pwKeyboard = KeyboardOptions(keyboardType = KeyboardType.Password)
 
+    // Push-in entrance: slide from the right (iOS-like navigation push).
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val screenIn by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(300),
+        label = "changePwdIn"
+    )
+
     Scaffold(
+        modifier = Modifier.graphicsLayer { translationX = (1f - screenIn) * size.width },
         topBar = {
             TopAppBar(
                 title = { Text("Mot de passe", fontWeight = FontWeight.Black) },

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +65,10 @@ fun StatsScreen(
 
     when (val s = state) {
         UiState.Loading -> LoadingState()
-        UiState.Empty -> EmptyState("Aucune donnée d'affluence.")
+        UiState.Empty -> EmptyState(
+            "Aucune donnée d'affluence.",
+            icon = androidx.compose.material.icons.Icons.Outlined.BarChart
+        )
         is UiState.Error -> ErrorState(s.message, onRetry = viewModel::load)
         is UiState.Content -> StatsContent(s.data)
     }
