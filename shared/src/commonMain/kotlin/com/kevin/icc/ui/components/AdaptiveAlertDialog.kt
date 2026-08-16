@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -121,17 +122,21 @@ fun AdaptiveAlertDialog(
                     color = Color.Black.copy(alpha = 0.85f)
                 )
             }
+            val confirmColor = if (confirmDestructive) IosRed else IosBlue
+            // iOS stacks buttons vertically when labels are too long to sit side by side.
+            val stack = dismissText.length + confirmText.length > 16
             HorizontalDivider(color = IosSeparator, thickness = 0.5.dp)
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                IosAlertAction(dismissText, IosBlue, bold = true, modifier = Modifier.weight(1f), onClick = onDismiss)
-                VerticalDivider(color = IosSeparator, thickness = 0.5.dp)
-                IosAlertAction(
-                    confirmText,
-                    if (confirmDestructive) IosRed else IosBlue,
-                    bold = false,
-                    modifier = Modifier.weight(1f),
-                    onClick = onConfirm
-                )
+            if (stack) {
+                // Action on top, "cancel" (bold) at the bottom — the iOS convention.
+                IosAlertAction(confirmText, confirmColor, bold = false, modifier = Modifier.fillMaxWidth(), onClick = onConfirm)
+                HorizontalDivider(color = IosSeparator, thickness = 0.5.dp)
+                IosAlertAction(dismissText, IosBlue, bold = true, modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
+            } else {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    IosAlertAction(dismissText, IosBlue, bold = true, modifier = Modifier.weight(1f).fillMaxHeight(), onClick = onDismiss)
+                    VerticalDivider(color = IosSeparator, thickness = 0.5.dp)
+                    IosAlertAction(confirmText, confirmColor, bold = false, modifier = Modifier.weight(1f).fillMaxHeight(), onClick = onConfirm)
+                }
             }
         }
     }
@@ -149,12 +154,18 @@ private fun IosAlertAction(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        modifier.fillMaxHeight()
+        modifier.heightIn(min = 44.dp)
             .background(if (pressed) Color(0xFF787880).copy(alpha = 0.18f) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 12.dp, horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = color, fontSize = 17.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
+        Text(
+            text,
+            color = color,
+            fontSize = 17.sp,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
+        )
     }
 }
