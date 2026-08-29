@@ -76,3 +76,9 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
 - **Firebase/Crashlytics** volontairement non inclus (pas de `google-services.json`).
 - Les impls natives iOS (QR/GPS/Keychain) sont **compile-vérifiées** mais pas exécutées sur device iOS (pas de Xcode ici) — à tester sur un Mac avec simulateur/device.
 - Avertissement Android « pages 16 Ko » sur les libs natives ML Kit/CameraX (informatif) : pour le release, viser des versions alignées 16 Ko.
+
+## Screenshots
+
+<p align="center">
+  <img src="images/screenshot-home.png" alt="App screenshot" width="300" />
+</p>
