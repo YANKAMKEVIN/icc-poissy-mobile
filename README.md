@@ -80,5 +80,5 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
 ## Screenshots
 
 <p align="center">
-  <img src="images/screenshot-home.png" alt="App screenshot" width="300" />
+  <img src="images/screenshot-home.png" alt="App screenshot" width="240" />
 </p>
