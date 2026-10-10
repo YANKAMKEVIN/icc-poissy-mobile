@@ -34,6 +34,11 @@ import platform.CoreFoundation.CFDataCreate
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
+import platform.Security.SecItemUpdate
+import platform.Security.errSecItemNotFound
+import platform.Security.kSecAttrAccessible
+import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+import io.github.aakira.napier.Napier
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccount
 import platform.Security.kSecAttrService
@@ -74,19 +79,41 @@ actual class TokenStorage : SessionPersistence {
 @OptIn(ExperimentalForeignApi::class)
 private object Keychain {
 
+    /**
+     * Update in place, add if missing. Never delete-then-add: if the add failed (e.g. device
+     * locked), the session would be wiped from disk right after a token rotation.
+     * Accessibility AfterFirstUnlockThisDeviceOnly: the token refresh must be able to persist
+     * while the screen is locked (driver mode runs in the background), and the item must not
+     * migrate to another device through backups / iCloud Keychain.
+     */
     fun write(service: String, account: String, value: String) {
-        delete(service, account)
         val serviceCF = service.toCFString()
         val accountCF = account.toCFString()
         val dataCF = value.toCFData()
         val query = dictionaryOf(
             kSecClass to kSecClassGenericPassword,
             kSecAttrService to serviceCF,
-            kSecAttrAccount to accountCF,
-            kSecValueData to dataCF
+            kSecAttrAccount to accountCF
         )
-        SecItemAdd(query, null)
+        val attributes = dictionaryOf(
+            kSecValueData to dataCF,
+            kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        )
+        var status = SecItemUpdate(query, attributes)
+        if (status == errSecItemNotFound) {
+            val addQuery = dictionaryOf(
+                kSecClass to kSecClassGenericPassword,
+                kSecAttrService to serviceCF,
+                kSecAttrAccount to accountCF,
+                kSecValueData to dataCF,
+                kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            )
+            status = SecItemAdd(addQuery, null)
+            CFRelease(addQuery)
+        }
+        if (status != errSecSuccess) Napier.e("Keychain write failed (OSStatus $status)", tag = "Keychain")
         CFRelease(query)
+        CFRelease(attributes)
         serviceCF?.let { CFRelease(it) }
         accountCF?.let { CFRelease(it) }
         dataCF?.let { CFRelease(it) }
