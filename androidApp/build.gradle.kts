@@ -1,4 +1,11 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
+// Dev-only test account, read from the untracked local.properties (icc.dev.login / icc.dev.password).
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun localProp(key: String): String = (localProps.getProperty(key) ?: "").replace("\\", "\\\\").replace("\"", "\\\"")
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -45,9 +52,14 @@ android {
             dimension = "environment"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            buildConfigField("String", "DEV_LOGIN", "\"${localProp("icc.dev.login")}\"")
+            buildConfigField("String", "DEV_PASSWORD", "\"${localProp("icc.dev.password")}\"")
         }
         create("prod") {
             dimension = "environment"
+            // Always empty in prod: no credential can ever ship in a prod binary.
+            buildConfigField("String", "DEV_LOGIN", "\"\"")
+            buildConfigField("String", "DEV_PASSWORD", "\"\"")
         }
     }
     packaging {
