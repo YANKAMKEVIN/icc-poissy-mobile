@@ -40,6 +40,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.appcompat)
             implementation(libs.androidx.biometric)
+            implementation(libs.androidx.exifinterface)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.ktor.client.android)
             implementation(libs.androidx.activity.compose)

@@ -45,6 +45,8 @@ class RootViewModelTest {
         private var enabled = false
         override fun isBiometricEnabled() = enabled
         override fun setBiometricEnabled(enabled: Boolean) { this.enabled = enabled }
+        override fun loadPendingScans(): String? = null
+        override fun savePendingScans(json: String?) = Unit
     }
 
     private class FakePersistence : SessionPersistence {

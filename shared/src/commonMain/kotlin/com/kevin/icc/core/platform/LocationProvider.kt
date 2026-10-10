@@ -15,6 +15,13 @@ interface LocationProvider {
     suspend fun requestPermission(): Boolean
     /** Whether device location services are turned on (distinct from app permission). */
     suspend fun isEnabled(): Boolean
+
+    /**
+     * Keep receiving fixes while the app is in the background (driver switched app / locked the
+     * screen). Android: location foreground service + notification. iOS: background location is
+     * enabled on the manager by [positions] itself, so this is a no-op there.
+     */
+    suspend fun keepAliveInBackground(active: Boolean) = Unit
 }
 
 expect fun createLocationProvider(): LocationProvider

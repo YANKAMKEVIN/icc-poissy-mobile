@@ -93,6 +93,8 @@ class DriverViewModel(
                     noFixWarning = false
                 )
             }
+            // Keep the position loop alive when the app goes to the background.
+            location.keepAliveInBackground(true)
             positionJob = viewModelScope.launch {
                 // Warn the driver if no fix has been sent shortly after starting.
                 val warnJob = launch {
@@ -131,6 +133,7 @@ class DriverViewModel(
         positionJob?.cancel()
         positionJob = null
         viewModelScope.launch {
+            location.keepAliveInBackground(false)
             runCatching { navette.stop() }
                 .onFailure { Napier.w("navette stop failed", it, tag = "Driver") }
             _state.update {
@@ -143,8 +146,10 @@ class DriverViewModel(
         // viewModelScope is already cancelled here, so stopService() would never send /stop:
         // end the shuttle from a scope that outlives this ViewModel.
         positionJob?.cancel()
-        if (navette.isDriving) {
-            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+        val wasActive = _state.value.active
+        if (wasActive || navette.isDriving) {
+            CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+                if (wasActive) location.keepAliveInBackground(false)
                 runCatching { navette.stopIfDriving() }
                     .onFailure { Napier.w("navette stop on clear failed", it, tag = "Driver") }
             }

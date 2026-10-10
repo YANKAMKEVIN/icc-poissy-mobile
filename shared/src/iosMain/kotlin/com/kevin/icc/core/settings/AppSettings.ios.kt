@@ -10,6 +10,12 @@ private class IosAppSettings : AppSettings {
     override fun setBiometricEnabled(enabled: Boolean) {
         defaults.setBool(enabled, "biometric_enabled")
     }
+
+    override fun loadPendingScans(): String? = defaults.stringForKey("pending_scans")
+
+    override fun savePendingScans(json: String?) {
+        if (json == null) defaults.removeObjectForKey("pending_scans") else defaults.setObject(json, "pending_scans")
+    }
 }
 
 actual fun createAppSettings(): AppSettings = IosAppSettings()

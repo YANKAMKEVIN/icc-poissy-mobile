@@ -8,6 +8,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>La caméra est utilisée pour scanner les badges QR des membres à l'entrée des cultes.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>La position est utilisée en mode conducteur pour suivre la navette en temps réel.</string>
 	<key>NSFaceIDUsageDescription</key>
