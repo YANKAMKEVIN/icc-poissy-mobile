@@ -154,6 +154,10 @@ class IccRemoteDataSource(
             throw IccApiException(error)
         } catch (e: kotlinx.serialization.SerializationException) {
             throw IccApiException(ApiError(null, e.message, ApiError.Kind.Server))
+        } catch (e: io.ktor.serialization.ContentConvertException) {
+            // Ktor 3 wraps body-decoding failures: the server answered, the payload is unexpected.
+            // Must not look like "offline" (ScanQueue would re-queue an already-recorded scan).
+            throw IccApiException(ApiError(null, e.message, ApiError.Kind.Server))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {

@@ -65,7 +65,7 @@ val appModule: Module = module {
     single { ScanQueue(get(), get()) }
 
     // ViewModels
-    viewModel { RootViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { RootViewModel(get(), get(), get(), get(), get(), get(), navette = get()) }
     viewModel { LoginViewModel(get()) }
     viewModel { com.kevin.icc.ui.profile.ProfileViewModel(get()) }
     viewModel { com.kevin.icc.ui.profile.ChangePasswordViewModel(get()) }

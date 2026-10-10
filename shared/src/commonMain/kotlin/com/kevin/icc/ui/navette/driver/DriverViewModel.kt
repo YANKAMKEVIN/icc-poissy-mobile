@@ -11,7 +11,10 @@ import com.kevin.icc.domain.model.ShuttleDirection
 import com.kevin.icc.domain.model.ShuttlePhase
 import com.kevin.icc.domain.model.ShuttleStatus
 import io.github.aakira.napier.Napier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,7 +138,15 @@ class DriverViewModel(
     }
 
     override fun onCleared() {
-        if (_state.value.active) stopService()
+        // viewModelScope is already cancelled here, so stopService() would never send /stop:
+        // end the shuttle from a scope that outlives this ViewModel.
+        positionJob?.cancel()
+        if (navette.isDriving) {
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                runCatching { navette.stopIfDriving() }
+                    .onFailure { Napier.w("navette stop on clear failed", it, tag = "Driver") }
+            }
+        }
         super.onCleared()
     }
 

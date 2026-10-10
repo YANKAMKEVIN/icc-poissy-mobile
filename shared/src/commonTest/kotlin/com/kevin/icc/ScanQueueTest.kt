@@ -32,11 +32,15 @@ class ScanQueueTest {
         }), GlobalErrorBus())) {
         var scanCount = 0
         var shouldFailWithNetwork = false
+        var failWith: ApiError.Kind? = null
+        var onScan: suspend () -> Unit = {}
 
         override suspend fun scan(token: String, serviceId: Int): ScanResult {
+            onScan()
             if (shouldFailWithNetwork) {
                 throw IccApiException(ApiError(null, "No net", ApiError.Kind.Network))
             }
+            failWith?.let { throw IccApiException(ApiError(null, "x", it)) }
             scanCount++
             return ScanResult(status = "ok", user = "Test")
         }
@@ -69,5 +73,44 @@ class ScanQueueTest {
 
         assertEquals(2, repo.scanCount)
         assertEquals(0, queue.pending.value.size)
+    }
+
+    @Test
+    fun scanEnqueuedDuringReplay_isNotLost() = runTest {
+        val repo = FakeAttendanceRepo()
+        val queue = ScanQueue(repo, FakeConnectivity(), backgroundScope)
+        repo.shouldFailWithNetwork = true
+        queue.submit("a", 1)
+        repo.shouldFailWithNetwork = false
+
+        // While "a" is being replayed, a new scan fails and gets queued.
+        var injected = false
+        repo.onScan = {
+            if (!injected) {
+                injected = true
+                repo.shouldFailWithNetwork = true
+                queue.submit("b", 1)
+                repo.shouldFailWithNetwork = false
+            }
+        }
+        queue.replay()
+
+        assertEquals(listOf("b"), queue.pending.value.map { it.token })
+    }
+
+    @Test
+    fun serverError_isQueuedNotDropped() = runTest {
+        val repo = FakeAttendanceRepo()
+        val queue = ScanQueue(repo, FakeConnectivity(), backgroundScope)
+        repo.failWith = ApiError.Kind.Server
+
+        val outcome = queue.submit("a", 1).getOrThrow()
+
+        assertEquals(com.kevin.icc.data.offline.SubmitOutcome.Queued, outcome)
+        queue.replay()
+        assertEquals(1, queue.pending.value.size, "a 5xx during replay must keep the scan")
+        repo.failWith = ApiError.Kind.NotFound
+        queue.replay()
+        assertEquals(0, queue.pending.value.size, "a definitive 4xx drops it")
     }
 }

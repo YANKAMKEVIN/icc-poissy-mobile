@@ -87,16 +87,22 @@ fun App() {
                     
                     Box(Modifier.weight(1f)) {
                         when (val s = state) {
-                            RootState.Restoring -> com.kevin.icc.ui.components.LoadingState()
+                            RootState.Restoring, RootState.LoggingOut -> com.kevin.icc.ui.components.LoadingState()
                             RootState.BiometricLocked -> BiometricLockScreen(
                                 onRetry = rootViewModel::unlockWithBiometric,
                                 onLogout = rootViewModel::logout
                             )
                             RootState.LoggedOut -> LoginScreen(onLoggedIn = rootViewModel::onLoggedIn)
-                            is RootState.LoggedIn -> RootScreen(
-                                session = s.session,
-                                onLogout = rootViewModel::logout
-                            )
+                            // Screen ViewModels live in a per-session store, cleared at logout.
+                            is RootState.LoggedIn -> androidx.compose.runtime.CompositionLocalProvider(
+                                androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides
+                                    rootViewModel.sessionViewModelStoreOwner
+                            ) {
+                                RootScreen(
+                                    session = s.session,
+                                    onLogout = rootViewModel::logout
+                                )
+                            }
                         }
                     }
                 }

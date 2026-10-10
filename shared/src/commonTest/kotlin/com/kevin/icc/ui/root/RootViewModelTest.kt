@@ -90,9 +90,8 @@ class RootViewModelTest {
         biometric.available = true
         biometric.shouldSucceed = false // Fail first
 
-        val vm = RootViewModel(authRepo, errorBus, connectivity, scanQueue, biometric, settings, dispatcher) {
-            "Titre" to "Sous-titre"
-        }
+        val vm = RootViewModel(authRepo, errorBus, connectivity, scanQueue, biometric, settings, dispatcher,
+            biometricPrompt = { "Titre" to "Sous-titre" })
         
         // Wait for restore()
         dispatcher.scheduler.advanceUntilIdle()

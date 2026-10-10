@@ -6,6 +6,9 @@ import com.kevin.icc.core.error.GlobalErrorBus
 import com.kevin.icc.core.platform.ConnectivityObserver
 import com.kevin.icc.data.offline.ScanQueue
 import com.kevin.icc.data.repository.AuthRepository
+import com.kevin.icc.data.repository.NavetteRepository
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import com.kevin.icc.domain.model.ApiError
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.core.auth.BiometricAuthenticator
@@ -24,6 +27,7 @@ sealed interface RootState {
     data object Restoring : RootState
     data object BiometricLocked : RootState
     data object LoggedOut : RootState
+    data object LoggingOut : RootState
     data class LoggedIn(val session: AuthSession) : RootState
 }
 
@@ -40,8 +44,34 @@ class RootViewModel(
     // depend on the Compose resource loader (its suspend read isn't driven by the virtual clock).
     private val biometricPrompt: suspend () -> Pair<String, String> = {
         getString(Res.string.biometric_title) to getString(Res.string.biometric_subtitle)
-    }
+    },
+    // Ends an active shuttle before the token goes away on logout (null in tests).
+    private val navette: NavetteRepository? = null
 ) : ViewModel() {
+
+    /**
+     * Owner of every screen ViewModel of the signed-in session. There is no NavHost, so without it
+     * all ViewModels live at Activity scope and survive logout: the next user would inherit the
+     * driver's GPS loop, pending -12 ans commits, cached lists... Held here (not in composition)
+     * so it survives configuration changes; cleared and replaced whenever the session ends.
+     */
+    var sessionViewModelStoreOwner: ViewModelStoreOwner = newSessionOwner()
+        private set
+
+    private fun newSessionOwner() = object : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
+    }
+
+    private fun endSessionScope() {
+        val old = sessionViewModelStoreOwner
+        sessionViewModelStoreOwner = newSessionOwner()
+        old.viewModelStore.clear()
+    }
+
+    override fun onCleared() {
+        sessionViewModelStoreOwner.viewModelStore.clear()
+        super.onCleared()
+    }
 
     private val _state = MutableStateFlow<RootState>(RootState.Restoring)
     val state: StateFlow<RootState> = _state.asStateFlow()
@@ -74,7 +104,9 @@ class RootViewModel(
         viewModelScope.launch {
             errorBus.errors.collect { error ->
                 if (error.kind == ApiError.Kind.Unauthorized) {
-                    logout()
+                    // Session expired: tokens are gone, nothing to tell the server. Pending scans
+                    // are kept so they replay once the usher signs back in.
+                    if (_state.value is RootState.LoggedIn) endSession()
                 } else {
                     _globalError.value = error
                 }
@@ -96,7 +128,7 @@ class RootViewModel(
                 val current = _state.value
                 if (current is RootState.LoggedIn) {
                     when {
-                        session == null -> _state.value = RootState.LoggedOut
+                        session == null -> endSession()
                         session != current.session -> _state.value = RootState.LoggedIn(session)
                     }
                 }
@@ -201,8 +233,25 @@ class RootViewModel(
         _state.value = RootState.LoggedIn(session)
     }
 
+    /** User-initiated logout: close the shuttle and drop queued scans while the token still works. */
     fun logout() {
-        authRepository.logout()
+        if (_state.value is RootState.LoggedIn) _state.value = RootState.LoggingOut
+        viewModelScope.launch {
+            try {
+                kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                    runCatching { navette?.stopIfDriving() }
+                        .onFailure { Napier.w("navette stop on logout failed", it, tag = "Root") }
+                }
+                scanQueue.clear()
+            } finally {
+                endSession()
+            }
+        }
+    }
+
+    private fun endSession() {
         _state.value = RootState.LoggedOut
+        endSessionScope()
+        authRepository.logout()
     }
 }
