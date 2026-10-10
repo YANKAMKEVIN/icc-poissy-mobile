@@ -21,11 +21,14 @@ import platform.AVFoundation.AVMetadataMachineReadableCodeObject
 import platform.AVFoundation.AVMetadataObjectTypeQRCode
 import platform.AVFoundation.requestAccessForMediaType
 import platform.AVFoundation.torchMode
+import platform.AVFoundation.hasTorch
+import platform.AVFoundation.isTorchModeSupported
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSProcessInfo
 import platform.QuartzCore.CATransaction
 import platform.UIKit.UIView
 import platform.darwin.NSObject
+import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
 /** AVFoundation QR scanner embedded via UIKitView. */
@@ -40,6 +43,9 @@ actual fun QrScannerView(
     UIKitView(
         factory = { QrCameraView(onResult, onError) },
         update = { it.setTorch(torchEnabled) },
+        // Stop the capture session when the scanner leaves the screen (camera indicator off,
+        // no phantom scans into the previous service).
+        onRelease = { it.stop() },
         modifier = modifier.fillMaxSize()
     )
 }
@@ -53,10 +59,22 @@ private class QrCameraView(
     private val session = AVCaptureSession()
     private var previewLayer: AVCaptureVideoPreviewLayer? = null
     private var lastEmitMs: Long = 0
+    private var released = false
+
+    fun stop() {
+        released = true
+        if (session.running) session.stopRunning()
+        setTorch(false)
+    }
 
     init {
         AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { granted ->
-            if (granted) dispatch_get_main_queue().let { setupSession() } else onError("Caméra refusée")
+            // The callback arrives on a background queue: UIKit/layer and Compose state must be
+            // touched on the main thread.
+            dispatch_async(dispatch_get_main_queue()) {
+                if (released) return@dispatch_async
+                if (granted) setupSession() else onError("Caméra refusée")
+            }
         }
     }
 
@@ -64,11 +82,13 @@ private class QrCameraView(
         // On the simulator there is no camera, so this device is null and torch is a no-op.
         val device = AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo) ?: return
         val mode = if (on) AVCaptureTorchModeOn else AVCaptureTorchModeOff
-        runCatching {
-            device.lockForConfiguration(null)
-            device.torchMode = mode
-            device.unlockForConfiguration()
-        }
+        // Devices without a flash (most iPads) raise an ObjC exception — not catchable from
+        // Kotlin — when torchMode is set: check support and the config lock first.
+        if (!device.hasTorch || !device.isTorchModeSupported(mode)) return
+        if (device.torchMode == mode) return
+        if (!device.lockForConfiguration(null)) return
+        device.torchMode = mode
+        device.unlockForConfiguration()
     }
 
     private fun setupSession() {

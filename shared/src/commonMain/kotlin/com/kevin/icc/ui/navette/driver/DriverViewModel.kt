@@ -19,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -98,7 +99,8 @@ class DriverViewModel(
                     delay(FIRST_FIX_TIMEOUT_MS)
                     if (_state.value.awaitingFirstFix) _state.update { it.copy(noFixWarning = true) }
                 }
-                location.positions(intervalMillis = 5_000).collect { fix ->
+                // conflate: after a network stall, send the freshest fix rather than a burst of stale ones.
+                location.positions(intervalMillis = 5_000).conflate().collect { fix ->
                     val s = _state.value
                     try {
                         val status = navette.sendPosition(

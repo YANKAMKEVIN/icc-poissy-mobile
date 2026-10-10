@@ -24,7 +24,9 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
+import androidx.compose.runtime.getValue
 import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 // Beautiful, clean light style
@@ -42,6 +44,10 @@ actual fun RealShuttleMap(
     val context = LocalContext.current
     remember { MapLibre.getInstance(context) }
     val mapView = rememberMapViewWithLifecycle()
+    // setStyle must run once: while the style loads, each recomposition/poll would otherwise
+    // request it again and add the church/station markers again.
+    val styleRequested = remember { BooleanArray(1) }
+    val latestBus by androidx.compose.runtime.rememberUpdatedState(bus)
 
     AndroidView(
         modifier = modifier,
@@ -49,6 +55,8 @@ actual fun RealShuttleMap(
         update = { mv ->
             mv.getMapAsync { map ->
                 if (map.style == null || map.style?.isFullyLoaded == false) {
+                    if (styleRequested[0]) return@getMapAsync
+                    styleRequested[0] = true
                     map.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
                         // Add Church marker
                         val churchMarker = map.addMarker(org.maplibre.android.annotations.MarkerOptions()
@@ -61,9 +69,8 @@ actual fun RealShuttleMap(
                             .title(station.label))
 
                         // Live Bus Source
-                        style.addSource(GeoJsonSource(BUS_SOURCE, Feature.fromGeometry(
-                            Point.fromLngLat(bus?.lng ?: station.lng, bus?.lat ?: station.lat)
-                        )))
+                        // Empty until a bus is actually live (no phantom bus on the station).
+                        style.addSource(GeoJsonSource(BUS_SOURCE, busFeatures(latestBus)))
                         
                         // Styled Bus Layer (Green pulse-like circle)
                         style.addLayer(CircleLayer(BUS_LAYER, BUS_SOURCE).withProperties(
@@ -73,19 +80,21 @@ actual fun RealShuttleMap(
                             PropertyFactory.circleStrokeWidth(3f)
                         ))
                         
-                        fitCamera(map, church, station, bus)
+                        fitCamera(map, church, station, latestBus)
                     }
                 } else {
                     val source = map.style?.getSourceAs<GeoJsonSource>(BUS_SOURCE)
-                    if (bus != null) {
-                        source?.setGeoJson(Feature.fromGeometry(Point.fromLngLat(bus.lng, bus.lat)))
-                    }
+                    source?.setGeoJson(busFeatures(bus))
                     fitCamera(map, church, station, bus)
                 }
             }
         }
     )
 }
+
+private fun busFeatures(bus: BusPosition?): FeatureCollection =
+    if (bus == null) FeatureCollection.fromFeatures(emptyList<Feature>())
+    else FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(bus.lng, bus.lat)))
 
 private fun fitCamera(map: MapLibreMap, church: GeoPoint, station: GeoPoint, bus: BusPosition?) {
     val builder = LatLngBounds.Builder()
