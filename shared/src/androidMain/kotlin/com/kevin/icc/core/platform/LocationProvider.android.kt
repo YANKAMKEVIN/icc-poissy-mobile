@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationCallback
@@ -33,6 +34,21 @@ private class AndroidLocationProvider : LocationProvider {
             Settings.Secure.LOCATION_MODE,
             Settings.Secure.LOCATION_MODE_OFF
         ) != Settings.Secure.LOCATION_MODE_OFF
+
+    override suspend fun keepAliveInBackground(active: Boolean) {
+        if (active) {
+            // Android 13+: without this the service still runs, but its notification is hidden.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                AndroidPermissions.request(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            DriverLocationService.start(context)
+        } else {
+            DriverLocationService.stop(context)
+        }
+    }
 
     @SuppressLint("MissingPermission")
     override fun positions(intervalMillis: Long): Flow<GpsFix> = callbackFlow {

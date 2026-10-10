@@ -60,6 +60,11 @@ private class IosLocationProvider : LocationProvider {
     override fun positions(intervalMillis: Long): Flow<GpsFix> = callbackFlow {
         val manager = CLLocationManager()
         manager.desiredAccuracy = kCLLocationAccuracyBest
+        // Keep fixes coming when the driver switches app / locks the screen (needs the
+        // `location` UIBackgroundModes entry in Info.plist, otherwise this setter throws).
+        manager.allowsBackgroundLocationUpdates = true
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.showsBackgroundLocationIndicator = true
 
         val delegate = object : NSObject(), CLLocationManagerDelegateProtocol {
             private var lastEmitMs = 0L
