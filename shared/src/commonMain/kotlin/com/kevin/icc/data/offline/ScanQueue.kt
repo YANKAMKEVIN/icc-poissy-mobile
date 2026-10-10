@@ -4,7 +4,11 @@ import com.kevin.icc.core.platform.ConnectivityObserver
 import com.kevin.icc.data.repository.AttendanceRepository
 import com.kevin.icc.domain.model.ApiError
 import com.kevin.icc.domain.model.IccApiException
+import com.kevin.icc.core.settings.AppSettings
 import io.github.aakira.napier.Napier
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +23,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** A scan that failed to reach the server and is awaiting replay. [id] keeps identical badges distinct. */
+@Serializable
 data class PendingScan(val token: String, val serviceId: Int, val id: Long = 0)
 
 /** Outcome of [ScanQueue.submit]. */
@@ -36,7 +41,9 @@ enum class SubmitOutcome {
 class ScanQueue(
     private val attendance: AttendanceRepository,
     private val connectivity: ConnectivityObserver,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    // Persists the queue across process death (null in tests = memory only).
+    private val settings: AppSettings? = null
 ) {
     private val mutex = Mutex()
     // Serializes replays: the connectivity trigger and the "retry" button must not double-POST.
@@ -46,6 +53,7 @@ class ScanQueue(
     val pending: StateFlow<List<PendingScan>> = _pending.asStateFlow()
 
     init {
+        restore()
         // Automatic replay when connection is restored
         scope.launch {
             connectivity.isConnected
@@ -79,6 +87,27 @@ class ScanQueue(
 
     private suspend fun enqueue(token: String, serviceId: Int) = mutex.withLock {
         _pending.update { it + PendingScan(token, serviceId, nextId++) }
+        persist()
+    }
+
+    private fun restore() {
+        val saved = settings?.loadPendingScans() ?: return
+        val scans = runCatching {
+            Json.decodeFromString(ListSerializer(PendingScan.serializer()), saved)
+        }.getOrElse {
+            Napier.w("Unreadable persisted scan queue, discarding", it, tag = "ScanQueue")
+            emptyList()
+        }
+        _pending.value = scans
+        nextId = (scans.maxOfOrNull { it.id } ?: -1) + 1
+    }
+
+    /** Called with [mutex] held, after every change. */
+    private fun persist() {
+        val scans = _pending.value
+        settings?.savePendingScans(
+            if (scans.isEmpty()) null else Json.encodeToString(ListSerializer(PendingScan.serializer()), scans)
+        )
     }
 
     /** Replay all buffered scans; drop the ones that succeed or get a definitive 4xx. */
@@ -99,11 +128,17 @@ class ScanQueue(
             }
         }
         // Remove only what was handled: scans enqueued during the replay are kept.
-        mutex.withLock { _pending.update { current -> current.filterNot { it in done } } }
+        mutex.withLock {
+            _pending.update { current -> current.filterNot { it in done } }
+            persist()
+        }
     }
 
     /** Forget pending scans (logout: they must not be replayed with the next user's token). */
-    suspend fun clear() = mutex.withLock { _pending.value = emptyList() }
+    suspend fun clear() = mutex.withLock {
+        _pending.value = emptyList()
+        persist()
+    }
 
     /** Failures where the scan may still succeed later. */
     private fun ApiError.isRetryable() = kind == ApiError.Kind.Network ||

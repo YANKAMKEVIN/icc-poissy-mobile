@@ -14,6 +14,13 @@ private class AndroidAppSettings : AppSettings {
         // boolean, so the blocking cost is negligible.
         prefs.edit().putBoolean("biometric_enabled", enabled).commit()
     }
+
+    override fun loadPendingScans(): String? = prefs.getString("pending_scans", null)
+
+    override fun savePendingScans(json: String?) {
+        // commit(): a queued check-in must be on disk before the usher can kill the app.
+        prefs.edit().apply { if (json == null) remove("pending_scans") else putString("pending_scans", json) }.commit()
+    }
 }
 
 actual fun createAppSettings(): AppSettings = AndroidAppSettings()

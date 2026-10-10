@@ -113,4 +113,32 @@ class ScanQueueTest {
         queue.replay()
         assertEquals(0, queue.pending.value.size, "a definitive 4xx drops it")
     }
+
+    private class MemorySettings : com.kevin.icc.core.settings.AppSettings {
+        var scans: String? = null
+        override fun isBiometricEnabled() = false
+        override fun setBiometricEnabled(enabled: Boolean) = Unit
+        override fun loadPendingScans() = scans
+        override fun savePendingScans(json: String?) { scans = json }
+    }
+
+    @Test
+    fun pendingScans_surviveARestart() = runTest {
+        val repo = FakeAttendanceRepo()
+        val settings = MemorySettings()
+        val queue = ScanQueue(repo, FakeConnectivity(), backgroundScope, settings)
+        repo.shouldFailWithNetwork = true
+        queue.submit("a", 1)
+        queue.submit("a", 1) // same badge twice stays two entries
+        queue.submit("b", 2)
+
+        // "Process death": a fresh queue over the same storage.
+        val restored = ScanQueue(repo, FakeConnectivity(), backgroundScope, settings)
+        assertEquals(listOf("a", "a", "b"), restored.pending.value.map { it.token })
+
+        repo.shouldFailWithNetwork = false
+        restored.replay()
+        assertEquals(0, restored.pending.value.size)
+        assertEquals(null, settings.scans, "an empty queue clears the storage")
+    }
 }

@@ -62,7 +62,7 @@ val appModule: Module = module {
     single { AuthRepository(get(), get()) }
     single { NavetteRepository(get()) }
     single { AttendanceRepository(get()) }
-    single { ScanQueue(get(), get()) }
+    single { ScanQueue(get(), get(), settings = get()) }
 
     // ViewModels
     viewModel { RootViewModel(get(), get(), get(), get(), get(), get(), navette = get()) }
