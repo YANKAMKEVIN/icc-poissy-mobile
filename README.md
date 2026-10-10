@@ -70,9 +70,21 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
 4. ✅ **Keychain iOS** — `TokenStorage.ios.kt` réécrit en Security framework (`kSecClassGenericPassword`, CoreFoundation), compile-verified.
 5. ✅ **Icône de lanceur** — vector drawable `ic_launcher.xml` (glyphe navette), référencé au manifeste.
 
+## Configuration locale (dev)
+
+Le compte de test prérempli au login n'est **jamais** dans le code : il est lu, pour le flavor `dev` uniquement, depuis `local.properties` (non versionné) :
+
+```properties
+icc.dev.login=...
+icc.dev.password=...
+```
+
+Sur iOS (build Debug), renseigner les variables d'environnement `ICC_DEV_LOGIN` / `ICC_DEV_PASSWORD` dans le schéma Xcode. Le flavor `prod` et les builds Release ne contiennent aucun identifiant.
+
 ## Restant
 
 - **Gestion affluence (link/delete)** — **bloqué côté API** : les méthodes repo existent, mais aucune route ne liste les présences avec leur `id`. **À remonter au back** : besoin d'un `GET /attendance/{serviceId}/list` renvoyant les présences + id pour alimenter l'UI de gestion.
 - **Firebase/Crashlytics** volontairement non inclus (pas de `google-services.json`).
 - Les impls natives iOS (QR/GPS/Keychain) sont **compile-vérifiées** mais pas exécutées sur device iOS (pas de Xcode ici) — à tester sur un Mac avec simulateur/device.
+- **Navette en arrière-plan** : service au premier plan vérifié sur device Android ; le parcours complet conducteur (Démarrer → arrière-plan → positions reçues) reste à valider sur un serveur de test, le flavor dev pointant sur la prod.
 - Avertissement Android « pages 16 Ko » sur les libs natives ML Kit/CameraX (informatif) : pour le release, viser des versions alignées 16 Ko.
