@@ -166,17 +166,27 @@ private class QrAnalyzer(
     private val onQr: (String) -> Unit
 ) : ImageAnalysis.Analyzer {
     @OptIn(ExperimentalGetImage::class)
+    private var lastFrameMs = 0L
+
     override fun analyze(imageProxy: ImageProxy) {
         val mediaImage = imageProxy.image
-        if (mediaImage == null) {
+        // ~6 inferences/s are plenty to catch a badge; running ML Kit on all ~30 fps for an
+        // hour at the door drains the usher's battery.
+        val now = System.currentTimeMillis()
+        if (mediaImage == null || now - lastFrameMs < FRAME_INTERVAL_MS) {
             imageProxy.close()
             return
         }
+        lastFrameMs = now
         val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
         scanner.process(input)
             .addOnSuccessListener { barcodes ->
                 barcodes.firstNotNullOfOrNull { it.rawValue }?.let(onQr)
             }
             .addOnCompleteListener { imageProxy.close() }
+    }
+
+    private companion object {
+        const val FRAME_INTERVAL_MS = 150L
     }
 }

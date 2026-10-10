@@ -85,7 +85,7 @@ fun AttendanceFlow(
                 UiState.Empty -> EmptyState("Aucun culte disponible.", icon = androidx.compose.material.icons.Icons.Outlined.CalendarMonth)
                 is UiState.Error -> ErrorState(s.message, onRetry = viewModel::load)
                 is UiState.Content -> WeekPickerScreen(
-                    weeks = groupServicesByWeek(s.data.services),
+                    weeks = androidx.compose.runtime.remember(s.data.services) { groupServicesByWeek(s.data.services) },
                     onWeekSelected = { step = AttendanceStep.WeekServices(it) }
                 )
             }

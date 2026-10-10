@@ -72,6 +72,9 @@ fun PassengerScreen(viewModel: PassengerViewModel = koinViewModel()) {
     ) {
         androidx.compose.animation.AnimatedContent(
             targetState = state,
+            // Animate Loading/Error/Content switches only: keyed on the data, every poll
+            // rebuilt the whole screen (map recreated, scroll reset, charts replayed).
+            contentKey = { it::class },
             transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }
         ) { s ->
             when (s) {

@@ -130,7 +130,7 @@ class AuthRefreshTest {
         val auth = AuthRepository(remote, store)
 
         /** Simulates a cold start with a persisted session. */
-        fun persisted(tokens: AuthTokens) {
+        suspend fun persisted(tokens: AuthTokens) {
             store.save(AuthSession(User(1, "kevin"), emptyList(), Capabilities(), tokens))
         }
     }

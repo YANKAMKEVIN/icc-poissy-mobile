@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 sealed interface TimelineState {
@@ -38,6 +39,8 @@ class MonitoringViewModel(
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
     private var pollJob: Job? = null
+    // Set once the backend answered 404: don't ask again every poll for this screen.
+    private var timelineMissing = false
 
     fun startPolling() {
         if (pollJob?.isActive == true) return
@@ -62,14 +65,25 @@ class MonitoringViewModel(
         }
     }
 
-    private suspend fun load() {
+    private suspend fun load() = kotlinx.coroutines.coroutineScope {
+        // Both requests in parallel; the timeline is best-effort (endpoint may not exist yet).
+        val timeline = if (timelineMissing) null else async {
+            try {
+                attendance.timeline(serviceId).also { if (it == null) timelineMissing = true }
+            } catch (e: IccApiException) {
+                null
+            }
+        }
         try {
             _state.value = UiState.Content(attendance.monitoring(serviceId))
         } catch (e: IccApiException) {
             if (_state.value !is UiState.Content) _state.value = UiState.Error(e.error.userMessage())
         }
-        // Best-effort: the timeline endpoint may not exist yet.
-        val buckets = attendance.timeline(serviceId)
-        _timeline.value = if (buckets == null) TimelineState.Unavailable else TimelineState.Ready(buckets)
+        val buckets = timeline?.await()
+        when {
+            buckets != null -> _timeline.value = TimelineState.Ready(buckets)
+            // Transient failure: keep the last chart rather than flashing "unavailable".
+            timelineMissing || _timeline.value !is TimelineState.Ready -> _timeline.value = TimelineState.Unavailable
+        }
     }
 }

@@ -4,4 +4,6 @@
      so a restored blob is undecryptable anyway — and it's sensitive auth material. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="icc_session.xml"/>
+    <!-- Offline scan queue: member badge tokens, device-local by nature. -->
+    <exclude domain="sharedpref" path="icc_settings.xml"/>
 </full-backup-content>
