@@ -2,6 +2,7 @@ package com.kevin.icc.ui.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kevin.icc.core.platform.AppBuildConfig
 import com.kevin.icc.core.util.ValidationUtils
 import com.kevin.icc.data.api.userMessage
 import com.kevin.icc.data.repository.AuthRepository
@@ -14,8 +15,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class LoginUiState(
-    val login: String = "",
-    val password: String = "",
+    // Compte de test prérempli dans le flavor dev uniquement (config locale non versionnée) ; vide en prod.
+    val login: String = if (AppBuildConfig.isDevEnvironment) AppBuildConfig.devLogin else "",
+    val password: String = if (AppBuildConfig.isDevEnvironment) AppBuildConfig.devPassword else "",
     val submitting: Boolean = false,
     val error: String? = null
 ) {

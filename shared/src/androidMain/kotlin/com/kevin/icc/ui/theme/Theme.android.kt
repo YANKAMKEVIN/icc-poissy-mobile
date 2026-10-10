@@ -23,5 +23,5 @@ private val AndroidBrand = lightColorScheme(
 /** Android: Material 3 with the ICC brand accent (not wallpaper dynamic), Roboto + Material shapes. */
 @Composable
 actual fun IccTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = AndroidBrand, content = content)
+    MaterialTheme(colorScheme = AndroidBrand, shapes = AppShapes, content = content)
 }

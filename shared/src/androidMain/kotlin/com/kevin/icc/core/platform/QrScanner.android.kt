@@ -84,6 +84,27 @@ private fun CameraPreview(
     val lifecycleOwner = LocalLifecycleOwner.current
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val lastEmit = remember { LongArray(1) }
+    val scanner = remember {
+        BarcodeScanning.getClient(
+            BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        )
+    }
+    // Latest callback (the analyzer outlives recompositions).
+    val currentOnResult by androidx.compose.runtime.rememberUpdatedState(onResult)
+    // Use cases bound to the Activity lifecycle: they must be unbound when this composable leaves,
+    // otherwise the camera keeps running (and scanning into the previous service) off-screen.
+    val bound = remember { mutableListOf<androidx.camera.core.UseCase>() }
+    val providerRef = remember { arrayOfNulls<ProcessCameraProvider>(1) }
+    val disposed = remember { BooleanArray(1) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            disposed[0] = true
+            providerRef[0]?.unbind(*bound.toTypedArray())
+            bound.clear()
+            analysisExecutor.shutdown()
+            scanner.close()
+        }
+    }
     
     // We need the camera instance to toggle the torch.
     var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
@@ -98,18 +119,19 @@ private fun CameraPreview(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 val previewView = PreviewView(ctx)
+                // COMPATIBLE = TextureView (in the normal view hierarchy) instead of the default
+                // PERFORMANCE SurfaceView, whose separate compositing layer overdraws adjacent
+                // Compose UI (the feedback banner above was getting clipped/half-hidden).
+                previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                 val providerFuture = ProcessCameraProvider.getInstance(ctx)
                 providerFuture.addListener({
+                    if (disposed[0]) return@addListener
                     runCatching {
                         val provider = providerFuture.get()
+                        providerRef[0] = provider
                         val preview = Preview.Builder().build().also {
                             it.setSurfaceProvider(previewView.surfaceProvider)
                         }
-                        val scanner = BarcodeScanning.getClient(
-                            BarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                                .build()
-                        )
                         val analysis = ImageAnalysis.Builder()
                             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                             .build()
@@ -117,11 +139,13 @@ private fun CameraPreview(
                                 val now = System.currentTimeMillis()
                                 if (now - lastEmit[0] > 2_000) {
                                     lastEmit[0] = now
-                                    onResult(value)
+                                    currentOnResult(value)
                                 }
                             }) }
 
                         provider.unbindAll()
+                        bound.clear()
+                        bound += listOf(preview, analysis)
                         camera = provider.bindToLifecycle(
                             lifecycleOwner,
                             CameraSelector.DEFAULT_BACK_CAMERA,

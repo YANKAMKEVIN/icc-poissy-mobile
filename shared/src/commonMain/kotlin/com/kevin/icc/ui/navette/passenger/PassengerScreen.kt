@@ -25,6 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import com.kevin.icc.data.repository.PassengerFeed
 import com.kevin.icc.data.repository.StationWait
 import com.kevin.icc.domain.model.GeoPoint
@@ -39,32 +43,49 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PassengerScreen(viewModel: PassengerViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    
     PollingEffect(viewModel::startPolling, viewModel::stopPolling)
     var selectedStationId by remember { mutableStateOf<Int?>(null) }
+    
+    val scrollState = rememberLazyListState()
 
-    androidx.compose.animation.AnimatedContent(
-        targetState = state,
-        transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }
-    ) { s ->
-        when (s) {
-            UiState.Loading -> PassengerLoadingScreen()
-            is UiState.Error -> ErrorState(s.message, onRetry = viewModel::refresh)
-            UiState.Empty -> Unit
-            is UiState.Content -> {
-                val feed = s.data
-                val selected = selectedStationId?.let { id -> feed.stations.firstOrNull { it.stationId == id } }
-                if (selected != null) {
-                    // Live: the feed keeps polling, so the bus keeps moving on the detail screen.
-                    StationDetailScreen(feed, selected, onBack = { selectedStationId = null })
-                } else {
-                    FeedContent(feed, onStationClick = { selectedStationId = it.stationId })
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { viewModel.refresh() },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        androidx.compose.animation.AnimatedContent(
+            targetState = state,
+            transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }
+        ) { s ->
+            when (s) {
+                UiState.Loading -> PassengerLoadingScreen()
+                is UiState.Error -> ErrorState(s.message, onRetry = viewModel::refresh)
+                UiState.Empty -> Unit
+                is UiState.Content -> {
+                    val feed = s.data
+                    val selected = selectedStationId?.let { id -> feed.stations.firstOrNull { it.stationId == id } }
+                    if (selected != null) {
+                        StationDetailScreen(feed, selected, onBack = { selectedStationId = null })
+                    } else {
+                        FeedContent(feed, scrollState, onStationClick = { selectedStationId = it.stationId })
+                    }
                 }
             }
         }
@@ -82,12 +103,17 @@ private fun PassengerLoadingScreen() {
 }
 
 @Composable
-private fun FeedContent(feed: PassengerFeed, onStationClick: (StationWait) -> Unit) {
+private fun FeedContent(
+    feed: PassengerFeed, 
+    scrollState: androidx.compose.foundation.lazy.LazyListState, 
+    onStationClick: (StationWait) -> Unit
+) {
     LazyColumn(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
+        state = scrollState,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Temps d'attente", style = MaterialTheme.typography.titleMedium) }
+        item { Text("Temps d'attente", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         items(feed.stations) { station -> StationCard(feed, station, onClick = { onStationClick(station) }) }
         item {
             val count = feed.buses.size
@@ -104,7 +130,14 @@ private fun FeedContent(feed: PassengerFeed, onStationClick: (StationWait) -> Un
 @Composable
 private fun StationCard(feed: PassengerFeed, station: StationWait, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().scaleOnClick(onClick = onClick)) {
-        Column(Modifier.padding(16.dp)) {
+      Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+        // Status dot: green = a shuttle is active for this station, grey = none.
+        Box(
+            Modifier.padding(top = 6.dp).size(10.dp).clip(CircleShape)
+                .background(if (station.active) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
             Text(stationLabel(feed, station.stationId), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
             val subtitle = when {
                 !station.active -> "Aucune navette active"
@@ -132,6 +165,7 @@ private fun StationCard(feed: PassengerFeed, station: StationWait, onClick: () -
                 )
             }
         }
+      }
     }
 }
 
@@ -143,14 +177,17 @@ private fun StationDetailScreen(feed: PassengerFeed, station: StationWait, onBac
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) { Text("← Retour") }
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+            }
             Text(
                 stationLabel(feed, station.stationId),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 4.dp)
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(start = 8.dp)
             )
         }
 

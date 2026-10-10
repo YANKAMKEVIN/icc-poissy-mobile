@@ -11,11 +11,15 @@ import com.kevin.icc.domain.model.ShuttleDirection
 import com.kevin.icc.domain.model.ShuttlePhase
 import com.kevin.icc.domain.model.ShuttleStatus
 import io.github.aakira.napier.Napier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -95,7 +99,8 @@ class DriverViewModel(
                     delay(FIRST_FIX_TIMEOUT_MS)
                     if (_state.value.awaitingFirstFix) _state.update { it.copy(noFixWarning = true) }
                 }
-                location.positions(intervalMillis = 5_000).collect { fix ->
+                // conflate: after a network stall, send the freshest fix rather than a burst of stale ones.
+                location.positions(intervalMillis = 5_000).conflate().collect { fix ->
                     val s = _state.value
                     try {
                         val status = navette.sendPosition(
@@ -135,7 +140,15 @@ class DriverViewModel(
     }
 
     override fun onCleared() {
-        if (_state.value.active) stopService()
+        // viewModelScope is already cancelled here, so stopService() would never send /stop:
+        // end the shuttle from a scope that outlives this ViewModel.
+        positionJob?.cancel()
+        if (navette.isDriving) {
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                runCatching { navette.stopIfDriving() }
+                    .onFailure { Napier.w("navette stop on clear failed", it, tag = "Driver") }
+            }
+        }
         super.onCleared()
     }
 

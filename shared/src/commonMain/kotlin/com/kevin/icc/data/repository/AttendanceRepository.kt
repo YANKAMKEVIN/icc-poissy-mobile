@@ -18,6 +18,9 @@ open class AttendanceRepository(private val remote: IccRemoteDataSource) {
         return Services(response.services, response.closestId)
     }
 
+    suspend fun attendanceStats(): com.kevin.icc.domain.model.AttendanceStatsResponse =
+        remote.attendanceStats()
+
     open suspend fun scan(token: String, serviceId: Int): ScanResult = remote.scan(token, serviceId)
 
     /** Search members by name. Enforces the API's 2-char minimum client-side. */

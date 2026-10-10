@@ -1,64 +1,111 @@
 package com.kevin.icc.data.offline
 
+import com.kevin.icc.core.platform.ConnectivityObserver
 import com.kevin.icc.data.repository.AttendanceRepository
 import com.kevin.icc.domain.model.ApiError
 import com.kevin.icc.domain.model.IccApiException
 import io.github.aakira.napier.Napier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** A scan that failed to reach the server and is awaiting replay. */
-data class PendingScan(val token: String, val serviceId: Int)
+/** A scan that failed to reach the server and is awaiting replay. [id] keeps identical badges distinct. */
+data class PendingScan(val token: String, val serviceId: Int, val id: Long = 0)
+
+/** Outcome of [ScanQueue.submit]. */
+enum class SubmitOutcome {
+    /** Recorded by the server. */
+    Sent,
+    /** Server unreachable: kept locally and replayed when the connection returns. */
+    Queued
+}
 
 /**
  * Buffers badge scans that fail on a flaky network and replays them when connectivity returns,
  * so a check-in is never silently lost at the door.
  */
-class ScanQueue(private val attendance: AttendanceRepository) {
-
+class ScanQueue(
+    private val attendance: AttendanceRepository,
+    private val connectivity: ConnectivityObserver,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+) {
     private val mutex = Mutex()
+    // Serializes replays: the connectivity trigger and the "retry" button must not double-POST.
+    private val replayMutex = Mutex()
+    private var nextId = 0L
     private val _pending = MutableStateFlow<List<PendingScan>>(emptyList())
     val pending: StateFlow<List<PendingScan>> = _pending.asStateFlow()
 
+    init {
+        // Automatic replay when connection is restored
+        scope.launch {
+            connectivity.isConnected
+                .filter { it } // Only when becoming true
+                .collect {
+                    if (_pending.value.isNotEmpty()) {
+                        Napier.i("Connection restored, replaying scans...", tag = "ScanQueue")
+                        replay()
+                    }
+                }
+        }
+    }
+
     /**
-     * Tries a scan immediately; on a *network* failure it is queued for later.
-     * Application errors (4xx) are surfaced to the caller and never queued.
+     * Tries a scan immediately; when the server can't take it now (network, 5xx, maintenance,
+     * session expired) it is queued for later. Definitive application errors (4xx) are surfaced
+     * to the caller and never queued.
      */
-    suspend fun submit(token: String, serviceId: Int): Result<Unit> =
+    suspend fun submit(token: String, serviceId: Int): Result<SubmitOutcome> =
         try {
             attendance.scan(token, serviceId)
-            Result.success(Unit)
+            Result.success(SubmitOutcome.Sent)
         } catch (e: IccApiException) {
-            if (e.error.kind == ApiError.Kind.Network) {
-                enqueue(PendingScan(token, serviceId))
-                Result.success(Unit)
+            if (e.error.isRetryable()) {
+                enqueue(token, serviceId)
+                Result.success(SubmitOutcome.Queued)
             } else {
                 Result.failure(e)
             }
         }
 
-    private suspend fun enqueue(scan: PendingScan) = mutex.withLock {
-        _pending.value = _pending.value + scan
+    private suspend fun enqueue(token: String, serviceId: Int) = mutex.withLock {
+        _pending.update { it + PendingScan(token, serviceId, nextId++) }
     }
 
     /** Replay all buffered scans; drop the ones that succeed or get a definitive 4xx. */
-    suspend fun replay() {
+    suspend fun replay() = replayMutex.withLock {
         val snapshot = mutex.withLock { _pending.value }
-        val survivors = mutableListOf<PendingScan>()
+        val done = mutableSetOf<PendingScan>()
         for (scan in snapshot) {
             try {
                 attendance.scan(scan.token, scan.serviceId)
+                done += scan
             } catch (e: IccApiException) {
-                if (e.error.kind == ApiError.Kind.Network) {
-                    survivors += scan // still offline, keep for next round
-                } else {
-                    Napier.w("Dropping unreplayable scan: ${e.error.message}", tag = "ScanQueue")
+                if (e.error.isRetryable()) {
+                    // Still can't reach the server: keep it (and the rest) for the next round.
+                    break
                 }
+                Napier.w("Dropping unreplayable scan: ${e.error.message}", tag = "ScanQueue")
+                done += scan
             }
         }
-        mutex.withLock { _pending.value = survivors }
+        // Remove only what was handled: scans enqueued during the replay are kept.
+        mutex.withLock { _pending.update { current -> current.filterNot { it in done } } }
     }
+
+    /** Forget pending scans (logout: they must not be replayed with the next user's token). */
+    suspend fun clear() = mutex.withLock { _pending.value = emptyList() }
+
+    /** Failures where the scan may still succeed later. */
+    private fun ApiError.isRetryable() = kind == ApiError.Kind.Network ||
+        kind == ApiError.Kind.Server || kind == ApiError.Kind.Unauthorized
 }

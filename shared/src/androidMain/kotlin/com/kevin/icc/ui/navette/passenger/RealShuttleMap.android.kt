@@ -22,18 +22,17 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
+import androidx.compose.runtime.getValue
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
-private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+// Beautiful, clean light style
+private const val STYLE_URL = "https://tiles.openfreemap.org/styles/bright"
 private const val BUS_SOURCE = "bus-src"
-
-private class MapHolder {
-    var map: MapLibreMap? = null
-    var styleReady: Boolean = false
-}
+private const val BUS_LAYER = "bus-lyr"
 
 @Composable
 actual fun RealShuttleMap(
@@ -45,29 +44,47 @@ actual fun RealShuttleMap(
     val context = LocalContext.current
     remember { MapLibre.getInstance(context) }
     val mapView = rememberMapViewWithLifecycle()
-    val holder = remember { MapHolder() }
+    // setStyle must run once: while the style loads, each recomposition/poll would otherwise
+    // request it again and add the church/station markers again.
+    val styleRequested = remember { BooleanArray(1) }
+    val latestBus by androidx.compose.runtime.rememberUpdatedState(bus)
 
     AndroidView(
         modifier = modifier,
         factory = { mapView },
         update = { mv ->
             mv.getMapAsync { map ->
-                holder.map = map
-                if (!holder.styleReady) {
+                if (map.style == null || map.style?.isFullyLoaded == false) {
+                    if (styleRequested[0]) return@getMapAsync
+                    styleRequested[0] = true
                     map.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
-                        // Static anchors.
-                        style.addSource(pointSource("church-src", church.lng, church.lat))
-                        style.addLayer(circleLayer("church-lyr", "church-src", 0xFF7E57C2.toInt()))
-                        style.addSource(pointSource("station-src", station.lng, station.lat))
-                        style.addLayer(circleLayer("station-lyr", "station-src", 0xFF1F4E79.toInt()))
-                        // Live bus.
-                        style.addSource(GeoJsonSource(BUS_SOURCE, busCollection(bus)))
-                        style.addLayer(circleLayer("bus-lyr", BUS_SOURCE, 0xFF1E7A46.toInt(), radius = 9f))
-                        holder.styleReady = true
-                        fitCamera(map, church, station, bus)
+                        // Add Church marker
+                        val churchMarker = map.addMarker(org.maplibre.android.annotations.MarkerOptions()
+                            .position(LatLng(church.lat, church.lng))
+                            .title("Église"))
+                        
+                        // Add Station marker
+                        val stationMarker = map.addMarker(org.maplibre.android.annotations.MarkerOptions()
+                            .position(LatLng(station.lat, station.lng))
+                            .title(station.label))
+
+                        // Live Bus Source
+                        // Empty until a bus is actually live (no phantom bus on the station).
+                        style.addSource(GeoJsonSource(BUS_SOURCE, busFeatures(latestBus)))
+                        
+                        // Styled Bus Layer (Green pulse-like circle)
+                        style.addLayer(CircleLayer(BUS_LAYER, BUS_SOURCE).withProperties(
+                            PropertyFactory.circleColor(0xFF22C55E.toInt()),
+                            PropertyFactory.circleRadius(8f),
+                            PropertyFactory.circleStrokeColor(0xFFFFFFFF.toInt()),
+                            PropertyFactory.circleStrokeWidth(3f)
+                        ))
+                        
+                        fitCamera(map, church, station, latestBus)
                     }
                 } else {
-                    (map.style?.getSourceAs<GeoJsonSource>(BUS_SOURCE))?.setGeoJson(busCollection(bus))
+                    val source = map.style?.getSourceAs<GeoJsonSource>(BUS_SOURCE)
+                    source?.setGeoJson(busFeatures(bus))
                     fitCamera(map, church, station, bus)
                 }
             }
@@ -75,46 +92,29 @@ actual fun RealShuttleMap(
     )
 }
 
+private fun busFeatures(bus: BusPosition?): FeatureCollection =
+    if (bus == null) FeatureCollection.fromFeatures(emptyList<Feature>())
+    else FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(bus.lng, bus.lat)))
+
 private fun fitCamera(map: MapLibreMap, church: GeoPoint, station: GeoPoint, bus: BusPosition?) {
-    // Fit all markers (church, station, bus) with padding. Falls back to a centered zoom if the
-    // map view isn't measured yet.
     val builder = LatLngBounds.Builder()
         .include(LatLng(church.lat, church.lng))
         .include(LatLng(station.lat, station.lng))
     if (bus != null) builder.include(LatLng(bus.lat, bus.lng))
-    val fitted = runCatching {
-        map.easeCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), 160))
-    }.isSuccess
-    if (!fitted) {
-        val cLat = listOfNotNull(church.lat, station.lat, bus?.lat).average()
-        val cLng = listOfNotNull(church.lng, station.lng, bus?.lng).average()
-        map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(cLat, cLng), 11.0))
+    
+    try {
+        map.easeCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), 120), 1000)
+    } catch (e: Exception) {
+        // Map not layouted yet
     }
 }
-
-private fun pointSource(id: String, lng: Double, lat: Double) =
-    GeoJsonSource(id, Feature.fromGeometry(Point.fromLngLat(lng, lat)))
-
-private fun busCollection(bus: BusPosition?): FeatureCollection =
-    if (bus == null) FeatureCollection.fromFeatures(emptyList())
-    else FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(bus.lng, bus.lat)))
-
-private fun circleLayer(id: String, source: String, color: Int, radius: Float = 7f) =
-    CircleLayer(id, source).withProperties(
-        PropertyFactory.circleColor(color),
-        PropertyFactory.circleRadius(radius),
-        PropertyFactory.circleStrokeColor(0xFFFFFFFF.toInt()),
-        PropertyFactory.circleStrokeWidth(2.5f)
-    )
 
 @Composable
 private fun rememberMapViewWithLifecycle(): MapView {
     val context = LocalContext.current
     val mapView = remember {
-        // TextureView mode renders into the view hierarchy (composites in scroll containers and
-        // is captured by screenshots), unlike the default SurfaceView.
-        val options = MapLibreMapOptions.createFromAttributes(context).textureMode(true)
-        MapView(context, options).apply { id = View.generateViewId() }
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true))
+            .apply { id = View.generateViewId() }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, mapView) {
@@ -132,7 +132,6 @@ private fun rememberMapViewWithLifecycle(): MapView {
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            mapView.onStop()
             mapView.onDestroy()
         }
     }

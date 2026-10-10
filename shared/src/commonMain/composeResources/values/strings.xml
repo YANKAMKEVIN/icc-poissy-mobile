@@ -3,7 +3,7 @@
 
     <!-- Auth -->
     <string name="login_title">Connexion serviteur</string>
-    <string name="login_username_label">Identifiant ou email</string>
+    <string name="login_username_label">Identifiant / Email</string>
     <string name="login_password_label">Mot de passe</string>
     <string name="login_button">Se connecter</string>
     <string name="login_error_invalid_email">Format d''email invalide</string>
@@ -17,7 +17,7 @@
     <string name="nav_attendance">Affluence</string>
     <string name="nav_stats">Stats</string>
     <string name="nav_stats_title">Statistiques</string>
-    <string name="nav_logout">Quitter</string>
+    <string name="nav_logout">Se déconnecter</string>
 
     <!-- Common Actions -->
     <string name="action_retry">Réessayer</string>
@@ -25,6 +25,8 @@
     <string name="action_save">Enregistrer</string>
     <string name="action_back">Retour</string>
     <string name="action_confirm">Confirmer</string>
+    <string name="action_logout_confirm_title">Déconnexion</string>
+    <string name="action_logout_confirm_desc">Êtes-vous sûr de vouloir vous déconnecter ?</string>
 
     <!-- States -->
     <string name="state_loading">Chargement…</string>
@@ -41,4 +43,9 @@
     <string name="attendance_undo_child">🧒 −12 ans ajouté</string>
     <string name="attendance_pending_scans">%d en attente</string>
     <string name="attendance_search_hint">Nom ou prénom… (min. 2 lettres)</string>
+
+    <!-- Biometric -->
+    <string name="biometric_title">Authentification requise</string>
+    <string name="biometric_subtitle">Veuillez vous authentifier pour accéder à l''application.</string>
+    <string name="settings_biometric_enable">Activer la biométrie</string>
 </resources>

@@ -1,7 +1,7 @@
 package com.kevin.icc.android
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,10 +10,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.kevin.icc.App
 import com.kevin.icc.core.logging.initLogger
 import com.kevin.icc.core.platform.AndroidContextProvider
+import com.kevin.icc.core.platform.AppBuildConfig
 import com.kevin.icc.core.platform.AndroidPermissions
 import kotlinx.coroutines.CompletableDeferred
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private var pendingPermission: CompletableDeferred<Boolean>? = null
 
@@ -27,6 +28,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AndroidContextProvider.initialize(this)
+        AppBuildConfig.isDevEnvironment = BuildConfig.FLAVOR == "dev"
+        AppBuildConfig.devLogin = BuildConfig.DEV_LOGIN
+        AppBuildConfig.devPassword = BuildConfig.DEV_PASSWORD
         initLogger()
 
         // Bridge suspend permission requests (e.g. driver GPS) to the system prompt.

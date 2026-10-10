@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -49,16 +49,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.testTag
 import com.kevin.icc.core.platform.isIOS
+import com.kevin.icc.core.platform.PlatformBackHandler
+import androidx.compose.material.icons.outlined.Lock
+import com.kevin.icc.ui.components.EmptyState
+import com.kevin.icc.ui.components.TestTags
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.ui.components.GlassContainer
 import com.kevin.icc.ui.attendance.AttendanceFlow
 import com.kevin.icc.ui.attendance.StatsFlow
 import com.kevin.icc.ui.components.AppGlyph
 import com.kevin.icc.ui.components.AppIcon
+import com.kevin.icc.ui.components.Avatar
+import com.kevin.icc.ui.profile.ProfileScreen
 import com.kevin.icc.ui.navette.admin.AdminShuttlesScreen
 import com.kevin.icc.ui.navette.driver.DriverScreen
 import com.kevin.icc.ui.navette.passenger.PassengerScreen
@@ -66,12 +74,7 @@ import com.kevin.icc.ui.navigation.AppTab
 import com.kevin.icc.ui.navigation.availableTabs
 import com.kevin.icc.ui.theme.IccColors
 import iccmobile.shared.generated.resources.Res
-import iccmobile.shared.generated.resources.nav_attendance
-import iccmobile.shared.generated.resources.nav_drive_title
-import iccmobile.shared.generated.resources.nav_logout
-import iccmobile.shared.generated.resources.nav_shuttle
-import iccmobile.shared.generated.resources.nav_stats_title
-import iccmobile.shared.generated.resources.nav_supervision_title
+import iccmobile.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -84,10 +87,35 @@ fun RootScreen(
     viewModel: RootViewModel = koinViewModel()
 ) {
     val tabs = remember(session) { availableTabs(session) }
+    // In prod a user may end up with no tabs (Navette hidden + no capability): show a stub, not a crash.
+    if (tabs.isEmpty()) {
+        NoAccessScreen(onLogout = onLogout)
+        return
+    }
     var selected by remember(tabs) { mutableStateOf(tabs.first()) }
     // Check-in is a full-screen (scan) experience: hide the app bar + tab bar while it's open.
     var immersive by remember { mutableStateOf(false) }
     val pendingScans by viewModel.pendingScans.collectAsStateWithLifecycle()
+    val biometricEnabled by viewModel.isBiometricEnabled.collectAsStateWithLifecycle()
+
+    var showProfile by remember { mutableStateOf(false) }
+
+    if (showProfile) {
+        ProfileScreen(
+            session = session,
+            biometricEnabled = biometricEnabled,
+            onToggleBiometric = viewModel::toggleBiometric,
+            onLogout = onLogout,
+            onBack = { showProfile = false }
+        )
+        return
+    }
+
+    // From a secondary tab, system back returns to the first tab rather than leaving the app.
+    // (Deeper flows like the check-in scan register their own BackHandler and take precedence.)
+    PlatformBackHandler(enabled = !immersive && tabs.size > 1 && selected != tabs.first()) {
+        selected = tabs.first()
+    }
 
     Scaffold(
         topBar = {
@@ -107,7 +135,8 @@ fun RootScreen(
                                         .clip(CircleShape)
                                         .background(IccColors.Gold.copy(alpha = 0.15f))
                                         .clickable { /* pending scans replay automatically */ }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        .testTag(TestTags.SYNC_BADGE),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("⟳", color = IccColors.Gold)
@@ -123,8 +152,8 @@ fun RootScreen(
                         }
                     },
                     actions = {
-                        TextButton(onClick = onLogout) {
-                            Text(stringResource(Res.string.nav_logout), color = IccColors.Blue, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { showProfile = true }) {
+                            Avatar(url = session.user.avatar, name = session.user.displayName, sizeDp = 34)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors()
@@ -135,7 +164,7 @@ fun RootScreen(
             // Android keeps an opaque Material NavigationBar. iOS uses a translucent glass bar
             // overlaid over the content (below) so the content shows through it.
             if (!immersive && tabs.size > 1 && !isIOS) {
-                NavigationBar {
+                NavigationBar(Modifier.testTag(TestTags.TAB_BAR)) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = selected == tab,
@@ -180,6 +209,16 @@ fun RootScreen(
             }
         }
     }
+}
+
+/** Shown when the signed-in user has no available section (e.g. prod user without capabilities). */
+@Composable
+private fun NoAccessScreen(onLogout: () -> Unit) {
+    EmptyState(
+        message = "Aucune section disponible pour votre compte pour le moment.",
+        icon = androidx.compose.material.icons.Icons.Outlined.Lock,
+        action = { TextButton(onClick = onLogout) { Text(stringResource(Res.string.nav_logout)) } }
+    )
 }
 
 /**

@@ -2,7 +2,9 @@ package com.kevin.icc.core.platform
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import platform.CoreLocation.CLLocation
@@ -13,6 +15,8 @@ import platform.CoreLocation.CLAuthorizationStatus
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
 import platform.Foundation.NSError
+import platform.Foundation.NSProcessInfo
+import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.darwin.NSObject
 
 @OptIn(ExperimentalForeignApi::class)
@@ -24,10 +28,30 @@ private class IosLocationProvider : LocationProvider {
             status == kCLAuthorizationStatusAuthorizedAlways
     }
 
-    // The system prompt is fired here; the actual grant is observed via the delegate on the
-    // next positions() collection. We return the current status synchronously.
+    // Strong references: CLLocationManager.delegate is weak, and a manager freed while its
+    // prompt is up dismisses it.
+    private val permissionManager = CLLocationManager()
+    private var permissionDelegate: NSObject? = null
+
+    /** Shows the system prompt and suspends until the user answers (or it was already decided). */
     override suspend fun requestPermission(): Boolean {
-        CLLocationManager().requestWhenInUseAuthorization()
+        if (CLLocationManager.authorizationStatus() != kCLAuthorizationStatusNotDetermined) {
+            return hasPermission()
+        }
+        val answered = CompletableDeferred<Unit>()
+        val delegate = object : NSObject(), CLLocationManagerDelegateProtocol {
+            override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) {
+                if (CLLocationManager.authorizationStatus() != kCLAuthorizationStatusNotDetermined) {
+                    answered.complete(Unit)
+                }
+            }
+        }
+        permissionDelegate = delegate
+        permissionManager.delegate = delegate
+        permissionManager.requestWhenInUseAuthorization()
+        withTimeoutOrNull(120_000) { answered.await() }
+        permissionManager.delegate = null
+        permissionDelegate = null
         return hasPermission()
     }
 
@@ -38,8 +62,14 @@ private class IosLocationProvider : LocationProvider {
         manager.desiredAccuracy = kCLLocationAccuracyBest
 
         val delegate = object : NSObject(), CLLocationManagerDelegateProtocol {
+            private var lastEmitMs = 0L
+
             override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
                 val location = didUpdateLocations.lastOrNull() as? CLLocation ?: return
+                // CoreLocation reports ~1 Hz; honour the requested interval (each fix is a POST).
+                val now = (NSProcessInfo.processInfo.systemUptime * 1000).toLong()
+                if (lastEmitMs != 0L && now - lastEmitMs < intervalMillis) return
+                lastEmitMs = now
                 location.coordinate.useContents {
                     trySend(GpsFix(latitude, longitude, location.horizontalAccuracy.toFloat()))
                 }
@@ -56,7 +86,9 @@ private class IosLocationProvider : LocationProvider {
 
         awaitClose {
             manager.stopUpdatingLocation()
-            manager.delegate = null
+            // Referencing `delegate` here also keeps it alive (the property is weak) for the
+            // whole collection — otherwise the GC can free it and fixes silently stop.
+            if (manager.delegate === delegate) manager.delegate = null
         }
     }
 }

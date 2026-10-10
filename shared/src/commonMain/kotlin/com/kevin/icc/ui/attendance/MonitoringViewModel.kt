@@ -34,6 +34,9 @@ class MonitoringViewModel(
     private val _timeline = MutableStateFlow<TimelineState>(TimelineState.Loading)
     val timeline: StateFlow<TimelineState> = _timeline.asStateFlow()
 
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     private var pollJob: Job? = null
 
     fun startPolling() {
@@ -51,7 +54,13 @@ class MonitoringViewModel(
         pollJob = null
     }
 
-    fun refresh() { viewModelScope.launch { load() } }
+    fun refresh() {
+        _refreshing.value = true
+        viewModelScope.launch {
+            load()
+            _refreshing.value = false
+        }
+    }
 
     private suspend fun load() {
         try {

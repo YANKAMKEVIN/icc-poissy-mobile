@@ -17,7 +17,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** App-wide line-icon set, drawn to a coherent outline style (replaces emojis). */
-enum class AppGlyph { Bus, Steering, Radar, People, BarChart, Train, Church, Pause }
+enum class AppGlyph { Bus, Steering, Radar, People, BarChart, Train, Church, Pause, Fingerprint }
 
 @Composable
 fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, sizeDp: Int = 24) {
@@ -95,6 +95,13 @@ fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, sizeDp:
             AppGlyph.Pause -> {
                 rrect(0.33f, 0.24f, 0.12f, 0.52f, 0.06f, fill = true)
                 rrect(0.55f, 0.24f, 0.12f, 0.52f, 0.06f, fill = true)
+            }
+            AppGlyph.Fingerprint -> {
+                arc(0.35f, 0.35f, 0.3f, 0.3f, 180f, 180f)
+                arc(0.25f, 0.25f, 0.5f, 0.5f, 180f, 180f)
+                arc(0.15f, 0.15f, 0.7f, 0.7f, 180f, 150f)
+                line(0.5f, 0.35f, 0.5f, 0.85f)
+                arc(0.4f, 0.75f, 0.2f, 0.2f, 0f, 180f)
             }
         }
     }

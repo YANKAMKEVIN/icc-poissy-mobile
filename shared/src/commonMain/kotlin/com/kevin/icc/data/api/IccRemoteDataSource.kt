@@ -17,8 +17,13 @@ import com.kevin.icc.domain.model.UserSummary
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.auth.AuthCircuitBreaker
+import io.ktor.client.plugins.auth.clearAuthTokens
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -33,10 +38,43 @@ class IccRemoteDataSource(
 
     // ---- Auth ----
     suspend fun login(login: String, password: String): AuthTokens = call {
-        client.post(IccApiRoutes.LOGIN) { setBody(LoginRequest(login, password)) }.body()
+        client.post(IccApiRoutes.LOGIN) {
+            // Public route: never attach a (possibly stale) bearer, and a 401 here means bad
+            // credentials, not an expired session — don't try to refresh.
+            attributes.put(AuthCircuitBreaker, Unit)
+            setBody(LoginRequest(login, password))
+        }.body()
     }
 
+    /** Drops the bearer tokens cached by the Ktor Auth plugin (logout / new login). */
+    fun clearAuthCache() = client.clearAuthTokens()
+
     suspend fun getMe(): Me = call { client.get(IccApiRoutes.ME).body() }
+
+    suspend fun updateMe(req: UpdateMeRequest): com.kevin.icc.domain.model.User = call {
+        client.patch(IccApiRoutes.ME) { setBody(req) }.body<UserEnvelope>().user
+    }
+
+    /** POST /me/avatar — multipart field name is "avatar"; returns the updated user. */
+    suspend fun uploadAvatar(bytes: ByteArray, filename: String, mime: String): com.kevin.icc.domain.model.User = call {
+        client.submitFormWithBinaryData(
+            url = IccApiRoutes.ME_AVATAR,
+            formData = formData {
+                append("avatar", bytes, io.ktor.http.Headers.build {
+                    append(io.ktor.http.HttpHeaders.ContentType, mime)
+                    append(io.ktor.http.HttpHeaders.ContentDisposition, "filename=\"$filename\"")
+                })
+            }
+        ).body<UserEnvelope>().user
+    }
+
+    /** DELETE /me/avatar — returns { ok: true }. */
+    suspend fun deleteAvatar(): OkResponse = call { client.delete(IccApiRoutes.ME_AVATAR).body() }
+
+    /** POST /me/password — success = 2xx (body ignored). Throws IccApiException on 400/403. */
+    suspend fun changePassword(currentPassword: String, newPassword: String) {
+        call { client.post(IccApiRoutes.ME_PASSWORD) { setBody(ChangePasswordRequest(currentPassword, newPassword)) } }
+    }
 
     // ---- Navette ----
     suspend fun navetteConfig(): ShuttleConfig = call { client.get(IccApiRoutes.NAVETTE_CONFIG).body() }
@@ -57,6 +95,9 @@ class IccRemoteDataSource(
 
     // ---- Affluence ----
     suspend fun services(): ServicesResponse = call { client.get(IccApiRoutes.SERVICES).body() }
+
+    suspend fun attendanceStats(): com.kevin.icc.domain.model.AttendanceStatsResponse =
+        call { client.get(IccApiRoutes.STATS_ATTENDANCE).body() }
 
     suspend fun scan(token: String, serviceId: Int): ScanResult = call {
         client.post(IccApiRoutes.ATTENDANCE_SCAN) { setBody(ScanRequest(token, serviceId)) }.body()
@@ -112,6 +153,10 @@ class IccRemoteDataSource(
             if (error.kind == ApiError.Kind.Unauthorized || error.code == 503) errorBus.emit(error)
             throw IccApiException(error)
         } catch (e: kotlinx.serialization.SerializationException) {
+            throw IccApiException(ApiError(null, e.message, ApiError.Kind.Server))
+        } catch (e: io.ktor.serialization.ContentConvertException) {
+            // Ktor 3 wraps body-decoding failures: the server answered, the payload is unexpected.
+            // Must not look like "offline" (ScanQueue would re-queue an already-recorded scan).
             throw IccApiException(ApiError(null, e.message, ApiError.Kind.Server))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

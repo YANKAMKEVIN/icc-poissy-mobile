@@ -41,3 +41,21 @@ data class ChildRequest(val serviceId: Int)
 
 @Serializable
 data class OkResponse(val ok: Boolean = false)
+
+/** Partial profile update (PATCH /me). Null fields are omitted (explicitNulls=false). */
+@Serializable
+data class UpdateMeRequest(
+    val firstname: String? = null,
+    val lastname: String? = null,
+    val email: String? = null,
+    val phone: String? = null,
+    val gender: String? = null
+)
+
+/** PATCH /me and the avatar endpoints all return { "user": User }. */
+@Serializable
+data class UserEnvelope(val user: com.kevin.icc.domain.model.User)
+
+/** POST /me/password (camelCase fields, confirmed against the backend). */
+@Serializable
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)

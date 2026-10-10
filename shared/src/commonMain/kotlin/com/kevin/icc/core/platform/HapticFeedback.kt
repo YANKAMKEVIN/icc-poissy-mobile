@@ -10,6 +10,8 @@ interface HapticFeedback {
     fun error()
     /** Standard subtle vibration for warnings or secondary actions. */
     fun warning()
+    /** Very light tick for selection changes (tabs, options) — iOS selection feedback. */
+    fun selection()
 }
 
 expect fun createHapticFeedback(): HapticFeedback

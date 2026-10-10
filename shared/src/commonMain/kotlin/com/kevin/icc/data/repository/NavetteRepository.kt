@@ -62,6 +62,10 @@ class NavetteRepository(private val remote: IccRemoteDataSource) {
 
     suspend fun myShuttle(): ShuttleStatus = remote.navetteMe()
 
+    /** True between the first accepted position and [stop]: this device is driving a shuttle. */
+    var isDriving: Boolean = false
+        private set
+
     suspend fun sendPosition(
         lat: Double,
         lng: Double,
@@ -76,9 +80,19 @@ class NavetteRepository(private val remote: IccRemoteDataSource) {
             phase = phase?.wire,
             direction = direction?.wire
         )
-    )
+    ).also { isDriving = true }
 
-    suspend fun stop() = remote.stopShuttle()
+    suspend fun stop() = remote.stopShuttle().also { isDriving = false }
+
+    /** Ends the shuttle server-side if this device is driving (logout / screen torn down). */
+    suspend fun stopIfDriving() {
+        if (!isDriving) return
+        try {
+            stop()
+        } finally {
+            isDriving = false
+        }
+    }
 
     /** Admin supervision: list of active shuttles (each may carry driver + health). */
     suspend fun activeShuttles(): List<ShuttleStatus> {
@@ -101,7 +115,7 @@ class NavetteRepository(private val remote: IccRemoteDataSource) {
 fun parsePassengerStations(shuttles: JsonObject): List<StationWait> =
     shuttles.mapNotNull { (key, value) ->
         val stationId = key.toIntOrNull() ?: return@mapNotNull null
-        val obj = value.jsonObject
+        val obj = value as? JsonObject ?: return@mapNotNull null
         val active = obj["active"]?.jsonPrimitive?.booleanOrNull
             ?: obj["isActive"]?.jsonPrimitive?.booleanOrNull ?: false
         // When a shuttle is active the wait time lives in `stationNextSeconds`; keep the older

@@ -45,6 +45,19 @@ private class AndroidHapticFeedback : HapticFeedback {
             vibrator.vibrate(100)
         }
     }
+
+    override fun selection() {
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                vibrator.vibrate(VibrationEffect.createOneShot(15, 60))
+            else -> {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(15)
+            }
+        }
+    }
 }
 
 actual fun createHapticFeedback(): HapticFeedback = AndroidHapticFeedback()

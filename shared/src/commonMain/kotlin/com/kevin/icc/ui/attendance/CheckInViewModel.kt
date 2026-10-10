@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.kevin.icc.core.platform.HapticFeedback
 import com.kevin.icc.data.api.userMessage
 import com.kevin.icc.data.offline.ScanQueue
+import com.kevin.icc.data.offline.SubmitOutcome
 import com.kevin.icc.data.repository.AttendanceRepository
 import com.kevin.icc.domain.model.Gender
 import com.kevin.icc.domain.model.IccApiException
@@ -44,6 +45,8 @@ class CheckInViewModel(
     val state: StateFlow<CheckInUiState> = _state.asStateFlow()
 
     private var countJob: Job? = null
+    private var feedbackJob: Job? = null
+    private var searchJob: Job? = null
 
     // Displayed count = server truth + optimistic -12 ans not yet committed.
     private var serverCount = 0
@@ -55,7 +58,12 @@ class CheckInViewModel(
         // The pending-scans badge tracks a local flow — always safe to observe.
         viewModelScope.launch {
             scanQueue.pending.collect { pending ->
+                val oldSize = _state.value.pendingCount
                 _state.update { it.copy(pendingCount = pending.size) }
+                // If the queue just cleared, refresh the count to show replayed scans in the total
+                if (oldSize > 0 && pending.isEmpty()) {
+                    refreshCount()
+                }
             }
         }
     }
@@ -89,10 +97,14 @@ class CheckInViewModel(
     fun onBadgeScanned(token: String) {
         viewModelScope.launch {
             scanQueue.submit(token, serviceId)
-                .onSuccess {
+                .onSuccess { outcome ->
                     haptic.success()
-                    show("Présence enregistrée", isError = false)
-                    refreshCount()
+                    if (outcome == SubmitOutcome.Queued) {
+                        show("Hors ligne : scan en attente d'envoi", isError = false)
+                    } else {
+                        show("Présence enregistrée", isError = false)
+                        refreshCount()
+                    }
                 }
                 .onFailure { e ->
                     val error = (e as? IccApiException)?.error
@@ -105,16 +117,27 @@ class CheckInViewModel(
 
     fun onQueryChange(value: String) {
         _state.update { it.copy(query = value) }
+        // Each keystroke supersedes the previous search, so a slow "ab" can't overwrite "abc".
+        searchJob?.cancel()
         if (value.trim().length < AttendanceRepository.MIN_QUERY) {
-            _state.update { it.copy(results = emptyList()) }
+            _state.update { it.copy(results = emptyList(), searching = false) }
             return
         }
-        viewModelScope.launch {
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
             _state.update { it.copy(searching = true) }
-            runCatching { attendance.search(value) }
-                .onSuccess { r -> _state.update { it.copy(results = r, searching = false) } }
-                .onFailure { _state.update { it.copy(searching = false) } }
+            try {
+                val r = attendance.search(value)
+                _state.update { it.copy(results = r, searching = false) }
+            } catch (e: IccApiException) {
+                _state.update { it.copy(searching = false) }
+            }
         }
+    }
+
+    fun onQueryClear() {
+        searchJob?.cancel()
+        _state.update { it.copy(query = "", results = emptyList(), searching = false) }
     }
 
     fun checkInMember(member: UserSummary) = submitResult {
@@ -134,8 +157,12 @@ class CheckInViewModel(
     fun checkInChild() {
         pendingChild += 1
         _state.update { it.copy(count = displayed(), canUndoChild = true) }
-        val job = viewModelScope.launch {
+        lateinit var job: Job
+        job = viewModelScope.launch {
             delay(UNDO_WINDOW_MS)
+            // Undo window over: from here the POST may reach the server, so it can no longer be undone.
+            childJobs.remove(job)
+            _state.update { it.copy(canUndoChild = childJobs.isNotEmpty()) }
             commitOneChild()
         }
         childJobs.addLast(job)
@@ -149,8 +176,7 @@ class CheckInViewModel(
             _state.update { it.copy(feedback = Feedback(e.error.userMessage(), isError = true)) }
         } finally {
             pendingChild = (pendingChild - 1).coerceAtLeast(0)
-            childJobs.removeFirstOrNull()
-            _state.update { it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty()) }
+            _state.update { it.copy(count = displayed()) }
         }
     }
 
@@ -160,14 +186,17 @@ class CheckInViewModel(
         job.cancel()
         pendingChild = (pendingChild - 1).coerceAtLeast(0)
         _state.update {
-            it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty(),
-                feedback = Feedback("−12 ans retiré", isError = false))
+            it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty())
         }
+        show("−12 ans retiré", isError = false)
     }
 
     fun retryPending() { viewModelScope.launch { scanQueue.replay(); refreshCount() } }
 
-    fun dismissFeedback() = _state.update { it.copy(feedback = null) }
+    fun dismissFeedback() {
+        feedbackJob?.cancel()
+        _state.update { it.copy(feedback = null) }
+    }
 
     private fun submitResult(block: suspend () -> ScanResult) {
         viewModelScope.launch {
@@ -190,11 +219,18 @@ class CheckInViewModel(
         }
     }
 
-    private fun show(message: String, isError: Boolean) =
+    private fun show(message: String, isError: Boolean) {
+        feedbackJob?.cancel()
         _state.update { it.copy(feedback = Feedback(message, isError)) }
+        feedbackJob = viewModelScope.launch {
+            delay(3_000)
+            _state.update { it.copy(feedback = null) }
+        }
+    }
 
     companion object {
         /** Grace period before a -12 ans add is actually sent, during which it can be undone. */
         private const val UNDO_WINDOW_MS = 4_000L
+        private const val SEARCH_DEBOUNCE_MS = 250L
     }
 }

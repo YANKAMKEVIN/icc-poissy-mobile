@@ -1,5 +1,6 @@
 package com.kevin.icc.ui.navigation
 
+import com.kevin.icc.core.platform.AppBuildConfig
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.domain.model.Roles
 import com.kevin.icc.domain.model.hasRole
@@ -18,13 +19,19 @@ enum class AppTab(val labelRes: StringResource) {
 
 /**
  * Computes the tabs an authenticated user may see.
- *  - Passenger: always (any signed-in user).
+ *  - Passenger (Navette): debug builds only — WIP, hidden in prod.
  *  - Driver: capability navetteDrive.
  *  - AdminShuttles: ROLE_ADMIN.
  *  - Attendance: capability scan OR affluenceView.
+ *
+ * May return an empty list (e.g. a prod user with no capabilities); callers must handle it.
+ * [navetteEnabled] defaults to the dev environment (flavor); injectable for tests.
  */
-fun availableTabs(session: AuthSession): List<AppTab> = buildList {
-    add(AppTab.Passenger)
+fun availableTabs(
+    session: AuthSession,
+    navetteEnabled: Boolean = AppBuildConfig.isDevEnvironment
+): List<AppTab> = buildList {
+    if (navetteEnabled) add(AppTab.Passenger)
     if (session.capabilities.navetteDrive) add(AppTab.Driver)
     if (session.user.roles.hasRole(Roles.ADMIN)) add(AppTab.AdminShuttles)
     if (session.capabilities.scan || session.capabilities.affluenceView) add(AppTab.Attendance)

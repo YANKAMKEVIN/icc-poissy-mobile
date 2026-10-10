@@ -27,17 +27,25 @@ class WeekSummaryViewModel(
     private val _counts = MutableStateFlow<Map<Int, Int>>(emptyMap())
     val counts: StateFlow<Map<Int, Int>> = _counts.asStateFlow()
 
-    init { load() }
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
-    fun load() {
+    init { refresh() }
+
+    fun refresh() {
+        _loading.value = true
         viewModelScope.launch {
-            val counts = coroutineScope {
-                services.map { s ->
-                    async { s.id to runCatching { attendance.count(s.id) }.getOrDefault(0) }
-                }.awaitAll().toMap()
+            try {
+                val counts = coroutineScope {
+                    services.map { s ->
+                        async { s.id to runCatching { attendance.count(s.id) }.getOrDefault(0) }
+                    }.awaitAll().toMap()
+                }
+                _counts.value = counts
+                _summary.value = computeWeekSummary(services, counts)
+            } finally {
+                _loading.value = false
             }
-            _counts.value = counts
-            _summary.value = computeWeekSummary(services, counts)
         }
     }
 }

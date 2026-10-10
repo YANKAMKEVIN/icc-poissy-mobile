@@ -3,7 +3,10 @@ package com.kevin.icc.data.api
 import com.kevin.icc.core.error.GlobalErrorBus
 import io.github.aakira.napier.Napier
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
@@ -29,8 +32,18 @@ fun createIccHttpClient(
     baseUrl: String,
     tokenProvider: TokenProvider,
     errorBus: GlobalErrorBus,
-    json: Json = defaultJson
-): HttpClient = HttpClient {
+    json: Json = defaultJson,
+    // Injectable for tests (MockEngine); null = the platform engine.
+    engine: HttpClientEngine? = null
+): HttpClient = if (engine != null) HttpClient(engine) { configure(baseUrl, tokenProvider, errorBus, json) }
+else HttpClient { configure(baseUrl, tokenProvider, errorBus, json) }
+
+private fun HttpClientConfig<*>.configure(
+    baseUrl: String,
+    tokenProvider: TokenProvider,
+    errorBus: GlobalErrorBus,
+    json: Json
+) {
     expectSuccess = true
 
     install(ContentNegotiation) { json(json) }
@@ -61,28 +74,38 @@ fun createIccHttpClient(
             }
             refreshTokens {
                 val currentRefresh = tokenProvider.getRefreshToken() ?: return@refreshTokens null
-                try {
-                    // `client` here is the plugin-provided client that won't re-trigger auth,
-                    // so no explicit markAsRefreshTokenRequest() is needed.
-                    val tokens: com.kevin.icc.domain.model.AuthTokens = client.post {
+                val tokens: com.kevin.icc.domain.model.AuthTokens = try {
+                    client.post {
+                        // `client` is the SAME client (Auth plugin included). Without this marker a
+                        // 401 on /auth/refresh re-enters the plugin and asks for a nested refresh,
+                        // which waits forever on the refresh mutex this call already holds: every
+                        // request then hangs ("home loads but nothing works").
+                        markAsRefreshTokenRequest()
                         url("$baseUrl${IccApiRoutes.REFRESH}")
                         contentType(ContentType.Application.Json)
                         setBody(RefreshRequest(currentRefresh))
                     }.body()
-                    tokenProvider.updateTokens(tokens.token, tokens.refreshToken)
-                    BearerTokens(tokens.token, tokens.refreshToken)
-                } catch (t: Throwable) {
-                    Napier.w("Refresh failed, clearing session", t, tag = "IccHttp")
+                } catch (e: ResponseException) {
+                    // The backend rejected the refresh token (expired / already rotated):
+                    // the session is over, route to login.
+                    Napier.w("Refresh rejected (${e.response.status}), clearing session", e, tag = "IccHttp")
                     tokenProvider.clearTokens()
-                    // Emit 401 to GlobalErrorBus so the UI can redirect to login
-                    errorBus.tryEmit(com.kevin.icc.domain.model.ApiError(
+                    errorBus.emit(com.kevin.icc.domain.model.ApiError(
                         code = 401,
                         message = "Session expirée",
                         kind = com.kevin.icc.domain.model.ApiError.Kind.Unauthorized
                     ))
-                    null
+                    return@refreshTokens null
                 }
+                // Any other failure (network, timeout, cancellation) propagates: the original
+                // request fails as a network error and the session is kept for a later retry.
+                tokenProvider.updateTokens(tokens.token, tokens.refreshToken)
+                BearerTokens(tokens.token, tokens.refreshToken)
             }
+            // The backend rotates the refresh token on every refresh: never abandon a refresh
+            // mid-flight (screen closed, startup timeout) or the new pair is lost and the old
+            // refresh token is already dead.
+            nonCancellableRefresh = true
             // Attach the token from the first request rather than waiting for a 401 challenge.
             sendWithoutRequest { true }
         }

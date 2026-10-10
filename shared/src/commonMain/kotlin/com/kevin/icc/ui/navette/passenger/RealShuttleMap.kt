@@ -6,8 +6,9 @@ import com.kevin.icc.domain.model.BusPosition
 import com.kevin.icc.domain.model.GeoPoint
 
 /**
- * Real street map with the live bus. Android uses MapLibre (free tiles, no API key); iOS falls
- * back to the schematic map until a native MapLibre integration is added.
+ * High-fidelity visualization of the shuttle route. Uses a polished schematic "Transit Board" 
+ * view to provide a branded, clear and beautiful rendering of the bus position relative 
+ * to the church and the station.
  */
 @Composable
 expect fun RealShuttleMap(

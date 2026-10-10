@@ -1,6 +1,11 @@
 package com.kevin.icc.ui.attendance
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -8,9 +13,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,9 +50,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import com.kevin.icc.core.platform.QrScannerView
 import com.kevin.icc.domain.model.Gender
 import com.kevin.icc.domain.model.Service
+import androidx.compose.ui.platform.testTag
+import com.kevin.icc.ui.components.TestTags
+import com.kevin.icc.ui.components.ScannerFrame
 import com.kevin.icc.ui.components.scaleOnClick
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FlashOff
@@ -56,6 +78,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextAlign
+
+import androidx.compose.foundation.layout.statusBarsPadding
 
 private val Dim = Color(0xFF8E8E93)
 
@@ -84,7 +108,7 @@ fun CheckInScreen(
         Column(Modifier.fillMaxSize()) {
             // Header
             Row(
-                Modifier.fillMaxWidth().padding(12.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -95,18 +119,7 @@ fun CheckInScreen(
                         color = Dim, style = MaterialTheme.typography.labelSmall
                     )
                 }
-                Pill("⟳ Changer", onClick = onBack)
-            }
-
-            // Feedback banner
-            state.feedback?.let { fb ->
-                Text(
-                    fb.message,
-                    color = if (fb.isError) Color(0xFFFF6B6B) else Color(0xFF34D399),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    textAlign = TextAlign.Center
-                )
+                Pill("✕ Quitter", onClick = onBack)
             }
 
             // Scanner with corner-bracket frame
@@ -120,14 +133,97 @@ fun CheckInScreen(
                     torchEnabled = torchOn,
                     modifier = Modifier.fillMaxSize()
                 )
-                
-                // Visual frame with flash feedback
+
+                // Visual frame with corners and flash feedback
                 Box(
-                    Modifier.fillMaxWidth(0.7f).aspectRatio(1f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(4.dp, animatedFlashColor, RoundedCornerShape(24.dp))
-                )
+                    Modifier.fillMaxWidth(0.7f).aspectRatio(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ScannerFrame(
+                        modifier = Modifier.fillMaxSize(),
+                        color = if (scanFlashColor != Color.Transparent) scanFlashColor else Color.White
+                    )
+
+                    // Subtle background inside the frame
+                    Box(
+                        Modifier.fillMaxSize(0.95f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color.White.copy(alpha = 0.02f))
+                    )
+                }
+
+                // Transient messages OVERLAY the camera (top-aligned). Being an overlay in this Box
+                // instead of siblings in the outer Column, they float over the preview and never
+                // reflow the layout — so they can't compress the camera or clip the header above.
+                Column(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    AnimatedVisibility(
+                        visible = state.feedback != null,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                        modifier = Modifier.testTag(TestTags.FEEDBACK_BANNER)
+                    ) {
+                        state.feedback?.let { fb ->
+                            Box(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (fb.isError) Color(0xFF3A1215) else Color(0xFF0F3D2E))
+                                    .padding(14.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    fb.message,
+                                    color = if (fb.isError) Color(0xFFFF6B6B) else Color(0xFF34D399),
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+
+                    if (state.canUndoChild) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF0B2A3A))
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(Res.string.attendance_undo_child),
+                                color = Color(0xFF4FC3F7),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                stringResource(Res.string.action_cancel).uppercase(),
+                                color = IccColors.Gold,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.clickable { viewModel.undoLastChild() }.testTag(TestTags.UNDO_CHILD_BUTTON)
+                            )
+                        }
+                    }
+
+                    if (state.pendingCount > 0) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(8.dp)).background(Color(0xFF3A2E0B)).padding(8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(stringResource(Res.string.attendance_pending_scans, state.pendingCount), color = IccColors.Gold, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                "  " + stringResource(Res.string.action_retry).uppercase(),
+                                color = IccColors.Blue,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.clickable { viewModel.retryPending() }
+                            )
+                        }
+                    }
+                }
 
                 // Torch toggle
                 IconButton(
@@ -145,48 +241,16 @@ fun CheckInScreen(
                 }
             }
 
-            if (state.canUndoChild) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(Res.string.attendance_undo_child) + " · ", color = Color(0xFF4FC3F7))
-                    Text(
-                        stringResource(Res.string.action_cancel).uppercase(),
-                        color = IccColors.Gold,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.clickable { viewModel.undoLastChild() }
-                    )
-                }
-            }
-
-            if (state.pendingCount > 0) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(IccColors.Gold.copy(alpha = 0.1f)).padding(8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(Res.string.attendance_pending_scans, state.pendingCount), color = IccColors.Gold, style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        "  " + stringResource(Res.string.action_retry).uppercase(),
-                        color = IccColors.Blue,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.clickable { viewModel.retryPending() }
-                    )
-                }
-            }
-
-            // Bottom action row
+            // Bottom action row — IntrinsicSize.Min + fillMaxHeight so every card matches the
+            // tallest one ("Saisie manuelle" wraps to 2 lines), instead of each sizing to its text.
             Row(
-                Modifier.fillMaxWidth().padding(16.dp),
+                Modifier.fillMaxWidth().padding(16.dp).height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ActionCard("✍️", stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f)) { showManual = true }
-                ActionCard("⭐", stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f)) { showGuest = true }
-                ActionCard("🧒", stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f)) { viewModel.checkInChild() }
-                ActionCard(state.count.toString(), stringResource(Res.string.attendance_presents), IccColors.ScanCard, Color.White, Modifier.weight(1f), isCount = true) {}
+                ActionCard("✍️", stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.MANUAL_ENTRY_CARD)) { showManual = true }
+                ActionCard("⭐", stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.GUEST_ENTRY_CARD)) { showGuest = true }
+                ActionCard("🧒", stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f).fillMaxHeight().testTag(TestTags.CHILD_ENTRY_CARD)) { viewModel.checkInChild() }
+                ActionCard(state.count.toString(), stringResource(Res.string.attendance_presents), IccColors.ScanCard, Color.White, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.SCAN_COUNT_BADGE), isCount = true) {}
             }
         }
     }
@@ -194,7 +258,10 @@ fun CheckInScreen(
     if (showGuest) GuestSheet(onDismiss = { showGuest = false }) { fn, ln, g, fv ->
         viewModel.checkInGuest(fn, ln, g, fv); showGuest = false
     }
-    if (showManual) ManualSheet(state, viewModel, onDismiss = { showManual = false })
+    if (showManual) ManualSheet(state, viewModel, onDismiss = { 
+        showManual = false
+        viewModel.onQueryClear()
+    })
 }
 
 @Composable
@@ -212,7 +279,7 @@ private fun ActionCard(icon: String, label: String, bg: Color, fg: Color, modifi
     Column(
         modifier.scaleOnClick(onClick = onClick).clip(RoundedCornerShape(16.dp)).background(bg).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
         Text(icon, color = fg, fontWeight = FontWeight.Bold, style = if (isCount) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge)
         Text(label, color = fg, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -222,17 +289,48 @@ private fun ActionCard(icon: String, label: String, bg: Color, fg: Color, modifi
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, Boolean) -> Unit) {
+    val sheet = rememberModalBottomSheetState()
     var firstname by remember { mutableStateOf("") }
     var lastname by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf<Gender?>(null) }
     var firstVisit by remember { mutableStateOf(false) }
+    
+    val focusManager = LocalFocusManager.current
 
-    com.kevin.icc.ui.components.AdaptiveBottomSheet(onDismiss = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Text("Enregistrer un invité", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Prénom et nom optionnels", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(firstname, { firstname = it }, label = { Text("Prénom (optionnel)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(lastname, { lastname = it }, label = { Text("Nom (optionnel)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            
+            OutlinedTextField(
+                value = firstname, 
+                onValueChange = { firstname = it }, 
+                label = { Text("Prénom (optionnel)") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
+            )
+            
+            OutlinedTextField(
+                value = lastname, 
+                onValueChange = { lastname = it }, 
+                label = { Text("Nom (optionnel)") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 com.kevin.icc.ui.components.IconOptionCard("♂", "Homme", gender == Gender.Male, { gender = Gender.Male }, Modifier.weight(1f))
                 com.kevin.icc.ui.components.IconOptionCard("♀", "Femme", gender == Gender.Female, { gender = Gender.Female }, Modifier.weight(1f))
@@ -256,14 +354,28 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDismiss: () -> Unit) {
-    com.kevin.icc.ui.components.AdaptiveBottomSheet(onDismiss = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val sheet = rememberModalBottomSheetState()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+        Column(
+            Modifier.fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Text("Saisie manuelle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             OutlinedTextField(
                 state.query, viewModel::onQueryChange,
-                label = { Text(stringResource(Res.string.attendance_search_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                label = { Text(stringResource(Res.string.attendance_search_hint)) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().testTag(TestTags.MANUAL_SEARCH_FIELD)
             )
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 360.dp).testTag(TestTags.MANUAL_SHEET_LIST),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 items(state.results) { member ->
                     Row(
                         Modifier.fillMaxWidth().clickable { viewModel.checkInMember(member); onDismiss() }.padding(vertical = 12.dp),
@@ -275,7 +387,10 @@ private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDi
                     HorizontalDivider()
                 }
             }
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Annuler") }
+            OutlinedButton(onClick = { 
+                viewModel.onQueryClear()
+                onDismiss() 
+            }, modifier = Modifier.fillMaxWidth().testTag(TestTags.MANUAL_SHEET_CANCEL)) { Text("Annuler") }
         }
     }
 }

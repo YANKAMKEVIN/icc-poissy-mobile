@@ -20,6 +20,9 @@ class PassengerViewModel(private val navette: NavetteRepository) : ViewModel() {
     private val _state = MutableStateFlow<UiState<PassengerFeed>>(UiState.Loading)
     val state: StateFlow<UiState<PassengerFeed>> = _state.asStateFlow()
 
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     private var pollJob: Job? = null
 
     /** Called when the screen becomes visible; stopped again via [stopPolling]. */
@@ -39,7 +42,11 @@ class PassengerViewModel(private val navette: NavetteRepository) : ViewModel() {
     }
 
     fun refresh() {
-        viewModelScope.launch { load() }
+        _refreshing.value = true
+        viewModelScope.launch {
+            load()
+            _refreshing.value = false
+        }
     }
 
     private suspend fun load() {

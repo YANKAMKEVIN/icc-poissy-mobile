@@ -19,6 +19,8 @@ class AuthRepository(
     /** Login, then fetch /me to get user + capabilities, and persist the full session. */
     suspend fun login(login: String, password: String): AuthSession {
         val tokens = remote.login(login, password)
+        // Ktor caches the bearer pair: drop the previous session's so /me uses the new one.
+        remote.clearAuthCache()
         // Seed the store so the /me call is authenticated.
         sessionStore.save(
             AuthSession(
@@ -52,5 +54,38 @@ class AuthRepository(
         return updated
     }
 
-    fun logout() = sessionStore.clear()
+    /** Edit the signed-in user's profile (PATCH /me) and persist the updated user in the session. */
+    suspend fun updateProfile(req: com.kevin.icc.data.api.UpdateMeRequest): AuthSession? {
+        val current = sessionStore.current ?: return null
+        val updatedUser = remote.updateMe(req)
+        val updated = current.copy(user = updatedUser)
+        sessionStore.save(updated)
+        return updated
+    }
+
+    /** Upload a new avatar (POST /me/avatar) and persist the updated user. */
+    suspend fun updateAvatar(bytes: ByteArray, filename: String, mime: String): AuthSession? {
+        val current = sessionStore.current ?: return null
+        val updatedUser = remote.uploadAvatar(bytes, filename, mime)
+        val updated = current.copy(user = updatedUser)
+        sessionStore.save(updated)
+        return updated
+    }
+
+    /** Remove the avatar (DELETE /me/avatar) and clear it locally. */
+    suspend fun removeAvatar(): AuthSession? {
+        val current = sessionStore.current ?: return null
+        remote.deleteAvatar()
+        val updated = current.copy(user = current.user.copy(avatar = null))
+        sessionStore.save(updated)
+        return updated
+    }
+
+    /** Change the password (POST /me/password). Session is left intact. */
+    suspend fun changePassword(current: String, new: String) = remote.changePassword(current, new)
+
+    fun logout() {
+        sessionStore.clear()
+        remote.clearAuthCache()
+    }
 }

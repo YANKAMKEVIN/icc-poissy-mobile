@@ -6,11 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,12 +54,18 @@ fun AttendanceGauge(
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         CountBadge(present)
         if (cap != null) {
-            LinearProgressIndicator(
-                progress = { animatedRatio },
-                color = gaugeColor(animatedRatio),
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp))
-            )
+            // Manual continuous bar: Material3's LinearProgressIndicator draws a gap + stop dot
+            // in this version, which reads as a "cut" (non-continuous) bar.
+            Box(
+                Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(animatedRatio).fillMaxHeight()
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(gaugeColor(animatedRatio))
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AnimatedNumber(present, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(

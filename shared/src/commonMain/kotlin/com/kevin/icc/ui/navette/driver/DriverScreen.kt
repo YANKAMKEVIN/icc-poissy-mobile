@@ -3,8 +3,11 @@ package com.kevin.icc.ui.navette.driver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,16 +19,19 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kevin.icc.core.platform.KeepScreenOn
 import com.kevin.icc.domain.model.ShuttleDirection
 import com.kevin.icc.domain.model.ShuttlePhase
 import com.kevin.icc.ui.components.IconOptionCard
 import com.kevin.icc.ui.components.SelectedStyle
+import com.kevin.icc.core.platform.isIOS
 import com.kevin.icc.ui.theme.IccColors
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -34,33 +40,45 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     com.kevin.icc.ui.components.PollingEffect(viewModel::onResume) {}
 
+    // Light tactile feedback when picking options / starting the shuttle (premium feel on the field).
+    val haptic = remember { com.kevin.icc.core.platform.createHapticFeedback() }
+    
+    // Prevent the screen from sleeping while driving
+    if (state.active) {
+        KeepScreenOn()
+    }
+
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            // iOS: the floating glass tab bar overlays the bottom; reserve space inside the scroll
+            // so the "Démarrer la navette" CTA can be scrolled clear of it.
+            .padding(bottom = if (isIOS) 108.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         // GARE DE SERVICE
         Section("GARE DE SERVICE") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IconOptionCard("", "Gare de Poissy", state.stationId == 1, { viewModel.setStation(1) },
-                    Modifier.weight(1f), enabled = !state.active,
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconOptionCard("", "Gare de Poissy", state.stationId == 1, { haptic.selection(); viewModel.setStation(1) },
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active,
                     iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 20) })
-                IconOptionCard("", "Gare d'Achères-Ville", state.stationId == 2, { viewModel.setStation(2) },
-                    Modifier.weight(1f), enabled = !state.active,
+                IconOptionCard("", "Gare d'Achères-Ville", state.stationId == 2, { haptic.selection(); viewModel.setStation(2) },
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active,
                     iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 20) })
             }
         }
 
         // PHASE DU SERVICE
         Section("PHASE DU SERVICE") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IconOptionCard("", "Matin", state.phase == ShuttlePhase.Morning, { viewModel.setPhase(ShuttlePhase.Morning) },
-                    Modifier.weight(1f), enabled = !state.active, vertical = true, selectedStyle = SelectedStyle.Blue,
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconOptionCard("", "Matin", state.phase == ShuttlePhase.Morning, { haptic.selection(); viewModel.setPhase(ShuttlePhase.Morning) },
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true, compact = true, selectedStyle = SelectedStyle.Blue,
                     iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Sunrise, tint) })
-                IconOptionCard("", "Inter-culte", state.phase == ShuttlePhase.InterService, { viewModel.setPhase(ShuttlePhase.InterService) },
-                    Modifier.weight(1f), enabled = !state.active, vertical = true, selectedStyle = SelectedStyle.Blue,
+                IconOptionCard("", "Inter-culte", state.phase == ShuttlePhase.InterService, { haptic.selection(); viewModel.setPhase(ShuttlePhase.InterService) },
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true, compact = true, selectedStyle = SelectedStyle.Blue,
                     iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Midday, tint) })
-                IconOptionCard("", "Fin de culte", state.phase == ShuttlePhase.AfterService, { viewModel.setPhase(ShuttlePhase.AfterService) },
-                    Modifier.weight(1f), enabled = !state.active, vertical = true, selectedStyle = SelectedStyle.Blue,
+                IconOptionCard("", "Fin de culte", state.phase == ShuttlePhase.AfterService, { haptic.selection(); viewModel.setPhase(ShuttlePhase.AfterService) },
+                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true, compact = true, selectedStyle = SelectedStyle.Blue,
                     iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Sunset, tint) })
             }
         }
@@ -68,16 +86,16 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
         // DESTINATION
         Section("DESTINATION — mettre à jour à chaque trajet") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     IconOptionCard("", "Je vais à\nl'Église", state.direction == ShuttleDirection.StationToChurch,
-                        { viewModel.setDirection(ShuttleDirection.StationToChurch) }, Modifier.weight(1f), enabled = !state.active, vertical = true,
+                        { haptic.selection(); viewModel.setDirection(ShuttleDirection.StationToChurch) }, Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true,
                         iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Church, tint, sizeDp = 28) })
                     IconOptionCard("", "Je vais à\nla Gare", state.direction == ShuttleDirection.ChurchToStation,
-                        { viewModel.setDirection(ShuttleDirection.ChurchToStation) }, Modifier.weight(1f), enabled = !state.active, vertical = true,
+                        { haptic.selection(); viewModel.setDirection(ShuttleDirection.ChurchToStation) }, Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true,
                         iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 28) })
                 }
                 IconOptionCard("", "En attente", state.direction == ShuttleDirection.Waiting,
-                    { viewModel.setDirection(ShuttleDirection.Waiting) }, Modifier.fillMaxWidth(), enabled = !state.active,
+                    { haptic.selection(); viewModel.setDirection(ShuttleDirection.Waiting) }, Modifier.fillMaxWidth(), enabled = !state.active,
                     iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Pause, tint, sizeDp = 20) })
             }
         }
@@ -116,14 +134,14 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
         // CTA
         if (!state.active) {
             Button(
-                onClick = viewModel::startService,
+                onClick = { haptic.success(); viewModel.startService() },
                 enabled = !state.starting,
                 colors = ButtonDefaults.buttonColors(containerColor = IccColors.Navy, contentColor = IccColors.OnNavy),
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             ) { Text("▶  Démarrer la navette", fontWeight = FontWeight.Bold) }
         } else {
             Button(
-                onClick = viewModel::stopService,
+                onClick = { haptic.warning(); viewModel.stopService() },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E)),
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             ) { Text("Terminer le service", fontWeight = FontWeight.Bold) }

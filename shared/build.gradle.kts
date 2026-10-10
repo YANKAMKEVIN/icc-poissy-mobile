@@ -38,6 +38,8 @@ kotlin {
 
     sourceSets {
         androidMain.dependencies {
+            implementation(libs.androidx.appcompat)
+            implementation(libs.androidx.biometric)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.ktor.client.android)
             implementation(libs.androidx.activity.compose)
@@ -47,6 +49,8 @@ kotlin {
             implementation(libs.camerax.view)
             implementation(libs.mlkit.barcode)
             implementation(libs.play.services.location)
+            implementation(libs.google.maps)
+            implementation(libs.google.maps.compose)
             implementation(libs.maplibre.android)
         }
         commonMain.dependencies {
@@ -70,10 +74,15 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.napier)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(libs.compose.uiTest)
+            implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
