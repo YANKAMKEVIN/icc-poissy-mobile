@@ -17,6 +17,8 @@ import com.kevin.icc.domain.model.UserSummary
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.auth.AuthCircuitBreaker
+import io.ktor.client.plugins.auth.clearAuthTokens
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
@@ -36,8 +38,16 @@ class IccRemoteDataSource(
 
     // ---- Auth ----
     suspend fun login(login: String, password: String): AuthTokens = call {
-        client.post(IccApiRoutes.LOGIN) { setBody(LoginRequest(login, password)) }.body()
+        client.post(IccApiRoutes.LOGIN) {
+            // Public route: never attach a (possibly stale) bearer, and a 401 here means bad
+            // credentials, not an expired session — don't try to refresh.
+            attributes.put(AuthCircuitBreaker, Unit)
+            setBody(LoginRequest(login, password))
+        }.body()
     }
+
+    /** Drops the bearer tokens cached by the Ktor Auth plugin (logout / new login). */
+    fun clearAuthCache() = client.clearAuthTokens()
 
     suspend fun getMe(): Me = call { client.get(IccApiRoutes.ME).body() }
 

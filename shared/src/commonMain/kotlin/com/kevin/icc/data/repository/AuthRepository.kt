@@ -19,6 +19,8 @@ class AuthRepository(
     /** Login, then fetch /me to get user + capabilities, and persist the full session. */
     suspend fun login(login: String, password: String): AuthSession {
         val tokens = remote.login(login, password)
+        // Ktor caches the bearer pair: drop the previous session's so /me uses the new one.
+        remote.clearAuthCache()
         // Seed the store so the /me call is authenticated.
         sessionStore.save(
             AuthSession(
@@ -82,5 +84,8 @@ class AuthRepository(
     /** Change the password (POST /me/password). Session is left intact. */
     suspend fun changePassword(current: String, new: String) = remote.changePassword(current, new)
 
-    fun logout() = sessionStore.clear()
+    fun logout() {
+        sessionStore.clear()
+        remote.clearAuthCache()
+    }
 }
