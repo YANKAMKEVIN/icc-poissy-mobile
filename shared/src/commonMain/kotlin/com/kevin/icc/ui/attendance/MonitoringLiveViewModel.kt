@@ -36,6 +36,11 @@ class MonitoringLiveViewModel(private val attendance: AttendanceRepository) : Vi
 
     private var pollJob: kotlinx.coroutines.Job? = null
 
+    // The day's cultes barely change: refetch the whole services list every few minutes only,
+    // and poll just the per-culte monitoring.
+    private var cultesCache: List<com.kevin.icc.domain.model.Service>? = null
+    private var cultesFetchedAt = kotlin.time.TimeSource.Monotonic.markNow()
+
     fun startPolling() {
         if (pollJob?.isActive == true) return
         pollJob = viewModelScope.launch {
@@ -54,7 +59,11 @@ class MonitoringLiveViewModel(private val attendance: AttendanceRepository) : Vi
 
     private suspend fun load() {
         try {
-            val cultes = latestSundayCultes(attendance.services().services)
+            val cultes = cultesCache?.takeIf { cultesFetchedAt.elapsedNow() < CULTES_TTL }
+                ?: latestSundayCultes(attendance.services().services).also {
+                    cultesCache = it
+                    cultesFetchedAt = kotlin.time.TimeSource.Monotonic.markNow()
+                }
             if (cultes.isEmpty()) { _state.value = UiState.Empty; return }
             val monitorings = coroutineScope {
                 cultes.map { c -> async { runCatching { attendance.monitoring(c.id) }.getOrNull() } }
@@ -74,5 +83,9 @@ class MonitoringLiveViewModel(private val attendance: AttendanceRepository) : Vi
         } catch (e: IccApiException) {
             if (_state.value !is UiState.Content) _state.value = UiState.Error(e.error.userMessage())
         }
+    }
+
+    private companion object {
+        val CULTES_TTL = kotlin.time.Duration.parse("5m")
     }
 }

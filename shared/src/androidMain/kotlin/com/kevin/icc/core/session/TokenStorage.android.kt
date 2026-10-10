@@ -36,7 +36,7 @@ actual class TokenStorage : SessionPersistence {
         // invalidates the old refresh token the instant it issues a new one. With apply()'s async
         // write, a process kill right after a rotation loses the new token, so the next cold start
         // reuses the already-invalidated one → 401 → spurious logout. commit() flushes to disk before
-        // we return. Runs off the main thread (refresh happens in a background coroutine).
+        // we return. Runs off the main thread (SessionStore's persistence dispatcher).
         preferences.edit().putString(KEY_SESSION, encrypt(raw)).commit()
     }
 
@@ -67,7 +67,11 @@ actual class TokenStorage : SessionPersistence {
         return cipher.doFinal(encrypted).decodeToString()
     }
 
-    private fun secretKey(): SecretKey {
+    @Volatile private var cachedKey: SecretKey? = null
+
+    private fun secretKey(): SecretKey = cachedKey ?: loadOrCreateKey().also { cachedKey = it }
+
+    private fun loadOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey?.let { return it }
 

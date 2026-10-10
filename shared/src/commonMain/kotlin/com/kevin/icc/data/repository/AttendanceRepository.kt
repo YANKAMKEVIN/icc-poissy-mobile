@@ -58,11 +58,12 @@ open class AttendanceRepository(private val remote: IccRemoteDataSource) {
      * Arrival buckets for the affluence graph. Returns null when the timeline endpoint is not
      * (yet) available server-side, so the UI can degrade gracefully.
      */
+    /** Null when the backend doesn't expose the endpoint yet (404); other failures throw. */
     suspend fun timeline(serviceId: Int): List<com.kevin.icc.domain.model.ArrivalBucket>? =
         try {
             remote.timeline(serviceId).buckets
         } catch (e: com.kevin.icc.domain.model.IccApiException) {
-            null
+            if (e.error.kind == com.kevin.icc.domain.model.ApiError.Kind.NotFound) null else throw e
         }
 
     suspend fun linkGuestToMember(attendanceId: Int, userId: Int): LinkResult =

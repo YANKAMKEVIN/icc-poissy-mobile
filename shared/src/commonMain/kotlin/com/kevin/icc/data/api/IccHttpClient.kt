@@ -54,7 +54,8 @@ private fun HttpClientConfig<*>.configure(
         socketTimeoutMillis = 20_000
     }
 
-    install(Logging) {
+    // Dev builds only (the logger is a no-op in prod anyway, but skip building the lines).
+    if (com.kevin.icc.core.platform.AppBuildConfig.isDevEnvironment) install(Logging) {
         level = LogLevel.INFO
         logger = object : Logger {
             // Never log Authorization headers / token payloads.
