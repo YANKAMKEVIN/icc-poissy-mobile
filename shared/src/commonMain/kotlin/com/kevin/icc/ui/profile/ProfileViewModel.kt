@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.kevin.icc.core.platform.toAvatarJpeg
 
 data class ProfileEditState(
     val saving: Boolean = false,
@@ -49,8 +52,15 @@ class ProfileViewModel(
         if (bytes.isEmpty()) return
         viewModelScope.launch {
             _avatarBusy.value = true
-            val (mime, name) = mimeAndName(bytes)
-            runCatching { authRepository.updateAvatar(bytes, name, mime) }
+            // Always re-encode: iPhone photos are HEIC (rejected by the API, which takes
+            // png/jpeg/webp) and full-size photos weigh several MB.
+            val jpeg = withContext(Dispatchers.Default) { runCatching { toAvatarJpeg(bytes) }.getOrNull() }
+            if (jpeg == null) {
+                _edit.value = _edit.value.copy(error = "Format d'image non pris en charge")
+                _avatarBusy.value = false
+                return@launch
+            }
+            runCatching { authRepository.updateAvatar(jpeg, "avatar.jpg", "image/jpeg") }
                 .onFailure { e -> _edit.value = _edit.value.copy(error = errorText(e, "Échec de l'envoi de la photo")) }
             _avatarBusy.value = false
         }
@@ -67,11 +77,4 @@ class ProfileViewModel(
 
     private fun errorText(e: Throwable, fallback: String) =
         (e as? IccApiException)?.error?.userMessage() ?: fallback
-
-    private fun mimeAndName(b: ByteArray): Pair<String, String> = when {
-        b.size >= 3 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() && b[2] == 0x4E.toByte() -> "image/png" to "avatar.png"
-        b.size >= 2 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() -> "image/jpeg" to "avatar.jpg"
-        b.size >= 12 && b[8] == 0x57.toByte() && b[9] == 0x45.toByte() -> "image/webp" to "avatar.webp"
-        else -> "image/jpeg" to "avatar.jpg"
-    }
 }
