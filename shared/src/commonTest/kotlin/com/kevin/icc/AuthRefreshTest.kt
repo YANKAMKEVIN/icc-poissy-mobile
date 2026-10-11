@@ -62,6 +62,7 @@ class AuthRefreshTest {
         val loginAuthHeaders = mutableListOf<String?>()
         val logoutCalls = mutableListOf<Pair<String?, String>>() // (Authorization, body)
         var loginRateLimited = false
+        var passwordReturnsRefreshOnly = false
         private var seq = 0
 
         fun issue(username: String): AuthTokens {
@@ -115,7 +116,12 @@ class AuthRefreshTest {
                     validRefresh.removeAll { refreshOwner[it] == user }
                     validAccess.removeAll { users[it] == user }
                     val t = issue(user)
-                    json("""{"ok":true,"token":"${t.token}","refresh_token":"${t.refreshToken}"}""")
+                    if (passwordReturnsRefreshOnly) {
+                        validAccess.remove(t.token)
+                        json("""{"ok":true,"refresh_token":"${t.refreshToken}"}""")
+                    } else {
+                        json("""{"ok":true,"token":"${t.token}","refresh_token":"${t.refreshToken}"}""")
+                    }
                 }
                 IccApiRoutes.ME -> {
                     if (bearer == null || bearer !in validAccess) return unauthorized()
@@ -283,5 +289,18 @@ class AuthRefreshTest {
         assertEquals(ApiError.Kind.RateLimited, error.kind)
         assertEquals(900, error.retryAfterSeconds)
         assertEquals("Trop de tentatives de connexion. Réessayez dans 15 minutes.", error.message)
+    }
+
+    @Test
+    fun changePassword_refreshTokenOnly_stillWorks() = realTest {
+        val h = Harness()
+        h.auth.login("kevin", "good")
+        h.backend.passwordReturnsRefreshOnly = true
+
+        h.auth.changePassword("good", "better")
+
+        assertEquals("kevin", h.remote.getMe().user.username)
+        assertEquals(1, h.backend.refreshCalls, "one refresh with the new refresh token")
+        assertNotNull(h.store.current)
     }
 }

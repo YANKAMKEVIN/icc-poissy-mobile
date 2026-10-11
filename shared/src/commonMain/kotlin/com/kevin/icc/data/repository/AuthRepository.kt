@@ -87,12 +87,13 @@ class AuthRepository(
      */
     suspend fun changePassword(current: String, new: String) {
         val response = remote.changePassword(current, new)
-        val token = response.token
-        val refresh = response.refreshToken
-        if (token != null && refresh != null) {
-            sessionStore.updateTokens(com.kevin.icc.domain.model.AuthTokens(token, refresh))
-            remote.clearAuthCache()
-        }
+        val refresh = response.refreshToken ?: return
+        // If the back only returns the refresh token (block_jwts_on_revocation, under
+        // discussion), keep the now-revoked access token: the next request gets a 401 and the
+        // Auth plugin refreshes with the new refresh token. One extra round trip, same result.
+        val token = response.token ?: sessionStore.accessToken ?: return
+        sessionStore.updateTokens(com.kevin.icc.domain.model.AuthTokens(token, refresh))
+        remote.clearAuthCache()
     }
 
     /** Best-effort server-side revocation of the current refresh token (before [logout]). */
