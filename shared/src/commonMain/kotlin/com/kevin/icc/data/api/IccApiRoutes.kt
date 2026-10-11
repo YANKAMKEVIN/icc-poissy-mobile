@@ -7,6 +7,7 @@ object IccApiRoutes {
     // Auth
     const val LOGIN = "$API/auth/login"
     const val REFRESH = "$API/auth/refresh"
+    const val LOGOUT = "$API/auth/logout"
     const val ME = "$API/me"
     const val ME_AVATAR = "$API/me/avatar"
     const val ME_PASSWORD = "$API/me/password"

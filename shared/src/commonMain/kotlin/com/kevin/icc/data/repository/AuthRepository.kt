@@ -81,8 +81,25 @@ class AuthRepository(
         return updated
     }
 
-    /** Change the password (POST /me/password). Session is left intact. */
-    suspend fun changePassword(current: String, new: String) = remote.changePassword(current, new)
+    /**
+     * Change the password (POST /me/password). The server revokes all sessions and returns a new
+     * pair: store it and drop Ktor's cached bearer so the next request uses it.
+     */
+    suspend fun changePassword(current: String, new: String) {
+        val response = remote.changePassword(current, new)
+        val token = response.token
+        val refresh = response.refreshToken
+        if (token != null && refresh != null) {
+            sessionStore.updateTokens(com.kevin.icc.domain.model.AuthTokens(token, refresh))
+            remote.clearAuthCache()
+        }
+    }
+
+    /** Best-effort server-side revocation of the current refresh token (before [logout]). */
+    suspend fun revokeOnServer() {
+        val refresh = sessionStore.refreshToken ?: return
+        remote.logout(refresh)
+    }
 
     fun logout() {
         sessionStore.clear()

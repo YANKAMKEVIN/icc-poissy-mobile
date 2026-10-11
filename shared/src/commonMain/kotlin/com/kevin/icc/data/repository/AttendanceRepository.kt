@@ -72,6 +72,8 @@ open class AttendanceRepository(private val remote: IccRemoteDataSource) {
     suspend fun deleteAttendance(attendanceId: Int) = remote.delete(attendanceId)
 
     companion object {
-        const val MIN_QUERY = 2
+        // Matches the API (openapi minLength: 3): shorter queries would only burn the
+        // 30-searches/minute quota.
+        const val MIN_QUERY = 3
     }
 }

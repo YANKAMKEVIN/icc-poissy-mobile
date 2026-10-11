@@ -59,3 +59,14 @@ data class UserEnvelope(val user: com.kevin.icc.domain.model.User)
 /** POST /me/password (camelCase fields, confirmed against the backend). */
 @Serializable
 data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
+
+/**
+ * POST /me/password response. The server revokes every refresh token of the member (the caller's
+ * included) and returns a fresh pair, which must be stored or the app is logged out within an hour.
+ */
+@Serializable
+data class ChangePasswordResponse(
+    val ok: Boolean = false,
+    val token: String? = null,
+    @SerialName("refresh_token") val refreshToken: String? = null
+)
