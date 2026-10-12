@@ -46,6 +46,20 @@ class IccRemoteDataSource(
         }.body()
     }
 
+    /**
+     * POST /auth/logout — revokes this refresh token server-side (204, also for unknown tokens).
+     * Sent WITHOUT Authorization: an expired Bearer (common at logout time) would be rejected by
+     * the JWT firewall before the controller, and the refresh token would survive 30 days.
+     */
+    suspend fun logout(refreshToken: String) {
+        call {
+            client.post(IccApiRoutes.LOGOUT) {
+                attributes.put(AuthCircuitBreaker, Unit)
+                setBody(RefreshRequest(refreshToken))
+            }
+        }
+    }
+
     /** Drops the bearer tokens cached by the Ktor Auth plugin (logout / new login). */
     fun clearAuthCache() = client.clearAuthTokens()
 
@@ -71,9 +85,9 @@ class IccRemoteDataSource(
     /** DELETE /me/avatar — returns { ok: true }. */
     suspend fun deleteAvatar(): OkResponse = call { client.delete(IccApiRoutes.ME_AVATAR).body() }
 
-    /** POST /me/password — success = 2xx (body ignored). Throws IccApiException on 400/403. */
-    suspend fun changePassword(currentPassword: String, newPassword: String) {
-        call { client.post(IccApiRoutes.ME_PASSWORD) { setBody(ChangePasswordRequest(currentPassword, newPassword)) } }
+    /** POST /me/password — returns a fresh token pair (all sessions are revoked). Throws on 400/403. */
+    suspend fun changePassword(currentPassword: String, newPassword: String): ChangePasswordResponse = call {
+        client.post(IccApiRoutes.ME_PASSWORD) { setBody(ChangePasswordRequest(currentPassword, newPassword)) }.body()
     }
 
     // ---- Navette ----
@@ -149,7 +163,8 @@ class IccRemoteDataSource(
             block()
         } catch (e: ResponseException) {
             val body = runCatching { e.response.bodyAsText() }.getOrDefault("")
-            val error = parseApiError(body, e.response.status.value)
+            val retryAfter = e.response.headers[io.ktor.http.HttpHeaders.RetryAfter]?.trim()?.toIntOrNull()
+            val error = parseApiError(body, e.response.status.value, retryAfter)
             if (error.kind == ApiError.Kind.Unauthorized || error.code == 503) errorBus.emit(error)
             throw IccApiException(error)
         } catch (e: kotlinx.serialization.SerializationException) {

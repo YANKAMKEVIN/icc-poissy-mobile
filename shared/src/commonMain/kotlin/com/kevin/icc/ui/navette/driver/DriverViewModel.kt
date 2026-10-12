@@ -14,6 +14,10 @@ import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import com.kevin.icc.core.platform.GpsFix
+import com.kevin.icc.domain.model.haversineMeters
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,8 +106,18 @@ class DriverViewModel(
                     if (_state.value.awaitingFirstFix) _state.update { it.copy(noFixWarning = true) }
                 }
                 // conflate: after a network stall, send the freshest fix rather than a burst of stale ones.
+                var lastSent: GpsFix? = null
+                var lastSentAt = TimeSource.Monotonic.markNow()
                 location.positions(intervalMillis = 5_000).conflate().collect { fix ->
                     val s = _state.value
+                    // Parked (moved < MIN_MOVE_METERS): only a heartbeat every PARKED_HEARTBEAT.
+                    // The server marks a shuttle stale after 900 s without position, so this is
+                    // far on the safe side while saving most POSTs (and battery) at the station.
+                    val previous = lastSent
+                    if (previous != null &&
+                        haversineMeters(previous.lat, previous.lng, fix.lat, fix.lng) < MIN_MOVE_METERS &&
+                        lastSentAt.elapsedNow() < PARKED_HEARTBEAT
+                    ) return@collect
                     try {
                         val status = navette.sendPosition(
                             lat = fix.lat,
@@ -112,6 +126,8 @@ class DriverViewModel(
                             phase = s.phase,
                             direction = s.direction
                         )
+                        lastSent = fix
+                        lastSentAt = TimeSource.Monotonic.markNow()
                         warnJob.cancel()
                         _state.update {
                             it.copy(
@@ -159,5 +175,7 @@ class DriverViewModel(
 
     private companion object {
         const val FIRST_FIX_TIMEOUT_MS = 12_000L
+        const val MIN_MOVE_METERS = 15.0
+        val PARKED_HEARTBEAT = 30.seconds
     }
 }

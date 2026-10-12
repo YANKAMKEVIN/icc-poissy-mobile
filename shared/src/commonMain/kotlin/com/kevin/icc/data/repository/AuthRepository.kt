@@ -81,8 +81,26 @@ class AuthRepository(
         return updated
     }
 
-    /** Change the password (POST /me/password). Session is left intact. */
-    suspend fun changePassword(current: String, new: String) = remote.changePassword(current, new)
+    /**
+     * Change the password (POST /me/password). The server revokes all sessions and returns a new
+     * pair: store it and drop Ktor's cached bearer so the next request uses it.
+     */
+    suspend fun changePassword(current: String, new: String) {
+        val response = remote.changePassword(current, new)
+        val refresh = response.refreshToken ?: return
+        // If the back only returns the refresh token (block_jwts_on_revocation, under
+        // discussion), keep the now-revoked access token: the next request gets a 401 and the
+        // Auth plugin refreshes with the new refresh token. One extra round trip, same result.
+        val token = response.token ?: sessionStore.accessToken ?: return
+        sessionStore.updateTokens(com.kevin.icc.domain.model.AuthTokens(token, refresh))
+        remote.clearAuthCache()
+    }
+
+    /** Best-effort server-side revocation of the current refresh token (before [logout]). */
+    suspend fun revokeOnServer() {
+        val refresh = sessionStore.refreshToken ?: return
+        remote.logout(refresh)
+    }
 
     fun logout() {
         sessionStore.clear()

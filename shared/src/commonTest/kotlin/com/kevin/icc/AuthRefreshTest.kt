@@ -60,6 +60,9 @@ class AuthRefreshTest {
         var refreshCalls = 0
         var refreshNetworkDown = false
         val loginAuthHeaders = mutableListOf<String?>()
+        val logoutCalls = mutableListOf<Pair<String?, String>>() // (Authorization, body)
+        var loginRateLimited = false
+        var passwordReturnsRefreshOnly = false
         private var seq = 0
 
         fun issue(username: String): AuthTokens {
@@ -82,6 +85,11 @@ class AuthRefreshTest {
             return when (path) {
                 IccApiRoutes.LOGIN -> {
                     loginAuthHeaders += request.headers[HttpHeaders.Authorization]
+                    if (loginRateLimited) return respond(
+                        """{"code":429,"message":"Trop de tentatives de connexion. Réessayez dans 15 minutes."}""",
+                        HttpStatusCode.TooManyRequests,
+                        headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.RetryAfter to listOf("900"))
+                    )
                     // Like Symfony's JWT firewall: a stale Bearer on a public route is rejected.
                     if (bearer != null && bearer !in validAccess) return unauthorized()
                     if ("\"password\":\"good\"" !in body) return unauthorized()
@@ -94,6 +102,26 @@ class AuthRefreshTest {
                     val rt = Regex("\"refresh_token\":\"([^\"]+)\"").find(body)?.groupValues?.get(1)
                     if (rt == null || !validRefresh.remove(rt)) return unauthorized()
                     json(issue(refreshOwner.getValue(rt)).toJson())
+                }
+                IccApiRoutes.LOGOUT -> {
+                    logoutCalls += request.headers[HttpHeaders.Authorization] to body
+                    val rt = Regex("\"refresh_token\":\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+                    if (rt != null) validRefresh.remove(rt)
+                    respond("", HttpStatusCode.NoContent)
+                }
+                IccApiRoutes.ME_PASSWORD -> {
+                    if (bearer == null || bearer !in validAccess) return unauthorized()
+                    val user = users.getValue(bearer)
+                    // All sessions of the member are revoked; a fresh pair is returned.
+                    validRefresh.removeAll { refreshOwner[it] == user }
+                    validAccess.removeAll { users[it] == user }
+                    val t = issue(user)
+                    if (passwordReturnsRefreshOnly) {
+                        validAccess.remove(t.token)
+                        json("""{"ok":true,"refresh_token":"${t.refreshToken}"}""")
+                    } else {
+                        json("""{"ok":true,"token":"${t.token}","refresh_token":"${t.refreshToken}"}""")
+                    }
                 }
                 IccApiRoutes.ME -> {
                     if (bearer == null || bearer !in validAccess) return unauthorized()
@@ -221,5 +249,58 @@ class AuthRefreshTest {
 
         assertFailsWith<IccApiException> { h.auth.login("kevin", "bad") }
         assertEquals(0, h.backend.refreshCalls)
+    }
+
+    @Test
+    fun changePassword_storesTheFreshPair() = realTest {
+        val h = Harness()
+        h.auth.login("kevin", "good")
+
+        h.auth.changePassword("good", "better")
+
+        // Old pair revoked server-side: only the returned pair can work.
+        val stored = h.persistence.stored!!.tokens
+        assertTrue(stored.refreshToken in h.backend.validRefresh)
+        assertEquals("kevin", h.remote.getMe().user.username)
+        assertEquals(0, h.backend.refreshCalls, "the new access token is used directly, no refresh needed")
+    }
+
+    @Test
+    fun serverLogout_sendsTheRefreshTokenWithoutBearer() = realTest {
+        val h = Harness()
+        val session = h.auth.login("kevin", "good")
+        h.backend.validAccess.clear() // access token expired, as is common at logout time
+
+        h.auth.revokeOnServer()
+
+        val (authorization, body) = h.backend.logoutCalls.single()
+        assertNull(authorization, "an expired Bearer would be rejected with 401 before the controller")
+        assertTrue(session.tokens.refreshToken in body)
+        assertTrue(session.tokens.refreshToken !in h.backend.validRefresh)
+    }
+
+    @Test
+    fun loginRateLimited_surfacesTheServerMessage() = realTest {
+        val h = Harness()
+        h.backend.loginRateLimited = true
+
+        val error = assertFailsWith<IccApiException> { h.auth.login("kevin", "good") }.error
+
+        assertEquals(ApiError.Kind.RateLimited, error.kind)
+        assertEquals(900, error.retryAfterSeconds)
+        assertEquals("Trop de tentatives de connexion. Réessayez dans 15 minutes.", error.message)
+    }
+
+    @Test
+    fun changePassword_refreshTokenOnly_stillWorks() = realTest {
+        val h = Harness()
+        h.auth.login("kevin", "good")
+        h.backend.passwordReturnsRefreshOnly = true
+
+        h.auth.changePassword("good", "better")
+
+        assertEquals("kevin", h.remote.getMe().user.username)
+        assertEquals(1, h.backend.refreshCalls, "one refresh with the new refresh token")
+        assertNotNull(h.store.current)
     }
 }

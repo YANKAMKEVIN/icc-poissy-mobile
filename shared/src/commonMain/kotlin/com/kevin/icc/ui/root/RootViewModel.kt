@@ -241,6 +241,9 @@ class RootViewModel(
                 kotlinx.coroutines.withTimeoutOrNull(5_000) {
                     runCatching { navette?.stopIfDriving() }
                         .onFailure { Napier.w("navette stop on logout failed", it, tag = "Root") }
+                    // Revoke the refresh token server-side (it would otherwise stay valid 30 days).
+                    runCatching { authRepository.revokeOnServer() }
+                        .onFailure { Napier.w("server logout failed", it, tag = "Root") }
                 }
                 scanQueue.clear()
             } finally {
