@@ -142,11 +142,9 @@ private fun StationCard(feed: PassengerFeed, station: StationWait, onClick: () -
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(stationLabel(feed, station.stationId), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-            val subtitle = when {
-                !station.active -> "Aucune navette active"
-                station.waitSeconds != null -> "Arrivée estimée dans ${formatEta(station.waitSeconds)}"
-                else -> "Navette en approche"
-            }
+            val display = station.display()
+            val firstCard = (display as? StationDisplay.Live)?.takeUnless { it.stale }?.cards?.firstOrNull()
+            val subtitle = display.summary() + (firstCard?.let { " · ${it.place.shortLabel()} : ${it.next}" } ?: "")
             androidx.compose.animation.AnimatedContent(
                 targetState = subtitle,
                 transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() }
@@ -195,12 +193,22 @@ private fun StationDetailScreen(feed: PassengerFeed, station: StationWait, onBac
         }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (station.active) {
-                DetailRow("Prochaine navette", station.waitSeconds?.let { "dans ${formatEta(it)}" } ?: "en approche", big = true)
-                station.followingSeconds?.let { DetailRow("Navette suivante", "dans ${formatEta(it)}") }
-                station.busDistanceMeters?.let { DetailRow("Distance du bus", formatDistance(it)) }
-            } else {
-                Text("Aucune navette active pour cette gare.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when (val display = station.display()) {
+                StationDisplay.Inactive ->
+                    Text("Navette inactive pour cette gare.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                is StationDisplay.Parked ->
+                    Text(display.summary(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                is StationDisplay.Live -> {
+                    Text(display.summary(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                        color = if (display.stale) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    if (!display.stale) {
+                        display.cards.forEachIndexed { i, card ->
+                            DetailRow(card.title(), card.next, big = i == 0)
+                            card.following?.let { DetailRow("Suivant", it) }
+                        }
+                        station.busDistanceMeters?.let { DetailRow("Distance du bus", formatDistance(it)) }
+                    }
+                }
             }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
         }
@@ -232,10 +240,9 @@ private fun stationGeo(feed: PassengerFeed, stationId: Int): GeoPoint = when (st
     else -> feed.config.station1
 }
 
-private fun formatEta(seconds: Int): String {
-    val m = seconds / 60
-    val s = seconds % 60
-    return if (m > 0) "$m min" else "$s s"
+private fun com.kevin.icc.domain.model.StopPlace.shortLabel(): String = when (this) {
+    com.kevin.icc.domain.model.StopPlace.Station -> "gare"
+    com.kevin.icc.domain.model.StopPlace.Church -> "église"
 }
 
 private fun formatDistance(meters: Int): String =
