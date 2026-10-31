@@ -8,6 +8,7 @@ import com.kevin.icc.data.api.userMessage
 import com.kevin.icc.data.repository.NavetteRepository
 import com.kevin.icc.domain.model.IccApiException
 import com.kevin.icc.domain.model.ShuttleStatus
+import com.kevin.icc.ui.navette.passenger.STALE_AFTER_SECONDS
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -105,8 +106,8 @@ class DriverViewModel(
                 location.positions(intervalMillis = 5_000).conflate().collect { fix ->
                     val s = _state.value
                     // Parked (moved < MIN_MOVE_METERS): only a heartbeat every PARKED_HEARTBEAT.
-                    // The server marks a shuttle stale after 900 s without position, so this is
-                    // far on the safe side while saving most POSTs (and battery) at the station.
+                    // It must stay well under the passenger staleness threshold (updatedAt > 30 s
+                    // shows a warning) and lets the server see the shuttle "à quai" (≥ 15 s stopped).
                     val previous = lastSent
                     if (previous != null &&
                         haversineMeters(previous.lat, previous.lng, fix.lat, fix.lng) < MIN_MOVE_METERS &&
@@ -169,6 +170,7 @@ class DriverViewModel(
     private companion object {
         const val FIRST_FIX_TIMEOUT_MS = 12_000L
         const val MIN_MOVE_METERS = 15.0
-        val PARKED_HEARTBEAT = 30.seconds
+        /** Half the passenger staleness threshold: with the 5 s GPS cadence, updatedAt stays ≤ ~20 s. */
+        val PARKED_HEARTBEAT = (STALE_AFTER_SECONDS / 2).seconds
     }
 }
