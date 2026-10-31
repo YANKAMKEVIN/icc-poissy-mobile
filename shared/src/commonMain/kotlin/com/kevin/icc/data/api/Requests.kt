@@ -14,8 +14,9 @@ data class PositionRequest(
     val lat: Double,
     val lng: Double,
     val stationId: Int? = null,
-    val phase: String? = null,
-    val direction: String? = null
+    /** Fix precision in meters: the server ignores fixes worse than 100 m for its detection. */
+    val accuracy: Float? = null
+    // phase / direction are no longer sent: the server computes them (28/10/2026).
 )
 
 @Serializable

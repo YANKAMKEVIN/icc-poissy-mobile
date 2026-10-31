@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin.icc.core.platform.KeepScreenOn
-import com.kevin.icc.domain.model.ShuttleDirection
+import com.kevin.icc.domain.model.directionLabel
 import com.kevin.icc.domain.model.ShuttlePhase
 import com.kevin.icc.ui.components.IconOptionCard
 import com.kevin.icc.ui.components.SelectedStyle
@@ -68,36 +68,15 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
             }
         }
 
-        // PHASE DU SERVICE
-        Section("PHASE DU SERVICE") {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IconOptionCard("", "Matin", state.phase == ShuttlePhase.Morning, { haptic.selection(); viewModel.setPhase(ShuttlePhase.Morning) },
-                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true, compact = true, selectedStyle = SelectedStyle.Blue,
-                    iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Sunrise, tint) })
-                IconOptionCard("", "Inter-culte", state.phase == ShuttlePhase.InterService, { haptic.selection(); viewModel.setPhase(ShuttlePhase.InterService) },
-                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true, compact = true, selectedStyle = SelectedStyle.Blue,
-                    iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Midday, tint) })
-                IconOptionCard("", "Fin de culte", state.phase == ShuttlePhase.AfterService, { haptic.selection(); viewModel.setPhase(ShuttlePhase.AfterService) },
-                    Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true, compact = true, selectedStyle = SelectedStyle.Blue,
-                    iconContent = { tint -> com.kevin.icc.ui.components.PhaseIcon(com.kevin.icc.ui.components.ServicePhaseGlyph.Sunset, tint) })
-            }
-        }
-
-        // DESTINATION
-        Section("DESTINATION — mettre à jour à chaque trajet") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    IconOptionCard("", "Je vais à\nl'Église", state.direction == ShuttleDirection.StationToChurch,
-                        { haptic.selection(); viewModel.setDirection(ShuttleDirection.StationToChurch) }, Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true,
-                        iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Church, tint, sizeDp = 28) })
-                    IconOptionCard("", "Je vais à\nla Gare", state.direction == ShuttleDirection.ChurchToStation,
-                        { haptic.selection(); viewModel.setDirection(ShuttleDirection.ChurchToStation) }, Modifier.weight(1f).fillMaxHeight(), enabled = !state.active, vertical = true,
-                        iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Train, tint, sizeDp = 28) })
-                }
-                IconOptionCard("", "En attente", state.direction == ShuttleDirection.Waiting,
-                    { haptic.selection(); viewModel.setDirection(ShuttleDirection.Waiting) }, Modifier.fillMaxWidth(), enabled = !state.active,
-                    iconContent = { tint -> com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Pause, tint, sizeDp = 20) })
-            }
+        // PÉRIODE / DIRECTION — detected by the server from the time and the GPS track.
+        val status = state.status
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            InfoTile("PÉRIODE", ShuttlePhase.fromWire(status?.phase)?.label ?: "—", Modifier.weight(1f).fillMaxHeight())
+            InfoTile(
+                "DIRECTION",
+                directionLabel(status?.direction, status?.stopAt) ?: if (state.active && status != null) "Détection…" else "—",
+                Modifier.weight(1f).fillMaxHeight()
+            )
         }
 
         // Messages
@@ -113,7 +92,7 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
         if (state.error != null) StatusMsg(state.error!!, MaterialTheme.colorScheme.error)
 
         if (!state.active && !state.locationDisabled && !state.needsPermission) {
-            StatusPill("● Prêt — choisissez les options puis Démarrer.", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+            StatusPill("● Prêt — choisissez la gare puis Démarrer.", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         // Live status (ETA) once position is sent
@@ -146,6 +125,17 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             ) { Text("Terminer le service", fontWeight = FontWeight.Bold) }
         }
+    }
+}
+
+@Composable
+private fun InfoTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 

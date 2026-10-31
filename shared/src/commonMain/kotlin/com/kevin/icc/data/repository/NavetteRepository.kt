@@ -4,13 +4,13 @@ import com.kevin.icc.data.api.IccRemoteDataSource
 import com.kevin.icc.data.api.PositionRequest
 import com.kevin.icc.domain.model.BusPosition
 import com.kevin.icc.domain.model.ShuttleConfig
-import com.kevin.icc.domain.model.ShuttleDirection
 import com.kevin.icc.domain.model.ShuttleFeed
-import com.kevin.icc.domain.model.ShuttlePhase
+import com.kevin.icc.domain.model.StopPlace
 import com.kevin.icc.domain.model.ShuttleStatus
 import com.kevin.icc.domain.model.haversineMeters
 import com.kevin.icc.data.api.defaultJson
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
@@ -28,10 +28,21 @@ data class PassengerFeed(
 data class StationWait(
     val stationId: Int,
     val active: Boolean,
+    /** Next passage at the station (`stationNextSeconds`). */
     val waitSeconds: Int?,
     val followingSeconds: Int? = null,
     val busDistanceMeters: Int? = null,
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    /** Next departure from the church (`churchDepartureSeconds`). */
+    val churchSeconds: Int? = null,
+    val churchFollowingSeconds: Int? = null,
+    /** Cards to show, already filtered by the server according to the period. */
+    val showStation: Boolean = true,
+    val showChurch: Boolean = false,
+    /** Shuttle parked there: no times are announced. */
+    val parkedAt: StopPlace? = null,
+    /** A shuttle has been stopped at this stop for at least 15 s. */
+    val atQuay: StopPlace? = null
 )
 
 class NavetteRepository(private val remote: IccRemoteDataSource) {
@@ -66,20 +77,14 @@ class NavetteRepository(private val remote: IccRemoteDataSource) {
     var isDriving: Boolean = false
         private set
 
+    /** Phase and direction are detected by the server and come back in the response. */
     suspend fun sendPosition(
         lat: Double,
         lng: Double,
-        stationId: Int,
-        phase: ShuttlePhase?,
-        direction: ShuttleDirection?
+        accuracyMeters: Float?,
+        stationId: Int
     ): ShuttleStatus = remote.sendPosition(
-        PositionRequest(
-            lat = lat,
-            lng = lng,
-            stationId = stationId,
-            phase = phase?.wire,
-            direction = direction?.wire
-        )
+        PositionRequest(lat = lat, lng = lng, stationId = stationId, accuracy = accuracyMeters)
     ).also { isDriving = true }
 
     suspend fun stop() = remote.stopShuttle().also { isDriving = false }
@@ -125,5 +130,17 @@ fun parsePassengerStations(shuttles: JsonObject): List<StationWait> =
             ?: obj["waitSeconds"]?.jsonPrimitive?.intOrNull
         val following = obj["stationFollowingSeconds"]?.jsonPrimitive?.intOrNull
         val updatedAt = obj["updatedAt"]?.jsonPrimitive?.contentOrNull
-        StationWait(stationId, active, wait, following, updatedAt = updatedAt)
+        val church = obj["churchDepartureSeconds"]?.jsonPrimitive?.intOrNull
+        fun place(key: String) = StopPlace.fromWire((obj[key] as? JsonPrimitive)?.contentOrNull)
+        StationWait(
+            stationId, active, wait, following,
+            updatedAt = updatedAt,
+            churchSeconds = church,
+            churchFollowingSeconds = obj["churchFollowingDepartureSeconds"]?.jsonPrimitive?.intOrNull,
+            // Older feeds had no show* flags: station card only, plus church when announced.
+            showStation = obj["showStation"]?.jsonPrimitive?.booleanOrNull ?: true,
+            showChurch = obj["showChurch"]?.jsonPrimitive?.booleanOrNull ?: (church != null),
+            parkedAt = place("parkedAt"),
+            atQuay = place("atQuay")
+        )
     }.sortedBy { it.stationId }

@@ -81,6 +81,12 @@ icc.dev.password=...
 
 Sur iOS (build Debug), renseigner les variables d'environnement `ICC_DEV_LOGIN` / `ICC_DEV_PASSWORD` dans le schéma Xcode. Le flavor `prod` et les builds Release ne contiennent aucun identifiant.
 
+## État (31/10/2026)
+
+- Auth : refresh fiabilisé (tests `AuthRefreshTest`), logout serveur, couple neuf après changement de mot de passe, 429 gérés.
+- Navette automatique (note back du 28/10) : le serveur détecte période et direction ; l'app n'envoie que gare + position + `accuracy`, affiche `parked` / `stopAt` / `atQuay`. Rendu passager testé (`PassengerDisplayTest`).
+- En attente du back : points P1/P2 de `../DEMANDES-BACK.md` (idempotence des scans rejoués, `scannedAt`, `attendanceId`, `/list`, `/timeline`, monitoring du jour, compteurs) et arbitrage `block_jwts_on_revocation`.
+
 ## Restant
 
 - **Gestion affluence (link/delete)** — **bloqué côté API** : les méthodes repo existent, mais aucune route ne liste les présences avec leur `id`. **À remonter au back** : besoin d'un `GET /attendance/{serviceId}/list` renvoyant les présences + id pour alimenter l'UI de gestion.

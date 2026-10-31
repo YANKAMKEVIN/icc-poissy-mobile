@@ -7,8 +7,6 @@ import com.kevin.icc.core.platform.openLocationSettings
 import com.kevin.icc.data.api.userMessage
 import com.kevin.icc.data.repository.NavetteRepository
 import com.kevin.icc.domain.model.IccApiException
-import com.kevin.icc.domain.model.ShuttleDirection
-import com.kevin.icc.domain.model.ShuttlePhase
 import com.kevin.icc.domain.model.ShuttleStatus
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CoroutineScope
@@ -30,8 +28,6 @@ import kotlinx.coroutines.launch
 data class DriverUiState(
     val active: Boolean = false,
     val stationId: Int = 1,
-    val phase: ShuttlePhase = ShuttlePhase.Morning,
-    val direction: ShuttleDirection = ShuttleDirection.ChurchToStation,
     val status: ShuttleStatus? = null,
     val needsPermission: Boolean = false,
     val locationDisabled: Boolean = false,
@@ -54,8 +50,6 @@ class DriverViewModel(
     private var positionJob: Job? = null
 
     fun setStation(id: Int) = _state.update { it.copy(stationId = id) }
-    fun setPhase(phase: ShuttlePhase) = _state.update { it.copy(phase = phase) }
-    fun setDirection(direction: ShuttleDirection) = _state.update { it.copy(direction = direction) }
 
     fun openSettings() = openLocationSettings()
 
@@ -122,9 +116,8 @@ class DriverViewModel(
                         val status = navette.sendPosition(
                             lat = fix.lat,
                             lng = fix.lng,
-                            stationId = s.stationId,
-                            phase = s.phase,
-                            direction = s.direction
+                            accuracyMeters = fix.accuracyMeters,
+                            stationId = s.stationId
                         )
                         lastSent = fix
                         lastSentAt = TimeSource.Monotonic.markNow()

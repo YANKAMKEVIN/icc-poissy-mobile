@@ -58,6 +58,11 @@ private fun ShuttleCard(shuttle: ShuttleStatus) {
                 color = if (suspect) Color(0xFFB3261E) else MaterialTheme.colorScheme.onSurface
             )
             Text("Gare ${shuttle.stationId}", style = MaterialTheme.typography.bodyMedium)
+            // Server-detected period and direction (parked / at quay included).
+            val phase = com.kevin.icc.domain.model.ShuttlePhase.fromWire(shuttle.phase)?.label
+            val direction = com.kevin.icc.domain.model.directionLabel(shuttle.direction, shuttle.stopAt)
+                ?: "Direction en cours de détection"
+            Text(listOfNotNull(phase, direction).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             shuttle.etaSeconds?.let { Text("ETA : ${it / 60} min", style = MaterialTheme.typography.bodySmall) }
 
             shuttle.health?.let { health ->
