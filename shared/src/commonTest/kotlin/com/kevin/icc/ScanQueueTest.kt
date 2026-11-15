@@ -14,7 +14,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -68,6 +70,68 @@ class ScanQueueTest {
         queue.replay()
 
         assertEquals(2, repo.scanCount)
+        assertEquals(0, queue.pending.value.size)
+    }
+
+    /** Scripted repo: per-token behaviour for replay tests. */
+    private class ScriptedAttendanceRepo : AttendanceRepository(IccRemoteDataSource(
+        HttpClient(MockEngine { respond("", HttpStatusCode.OK) }), GlobalErrorBus()
+    )) {
+        val sent = mutableListOf<String>()
+        var failKind: ApiError.Kind? = null
+        val offlineTokens = mutableSetOf<String>()
+        val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+        override suspend fun scan(token: String, serviceId: Int): ScanResult {
+            gates[token]?.await()
+            if (token in offlineTokens) throw IccApiException(ApiError(null, "No net", ApiError.Kind.Network))
+            failKind?.let { throw IccApiException(ApiError(null, "fail", it)) }
+            sent += token
+            return ScanResult(status = "ok", user = "Test")
+        }
+    }
+
+    @Test
+    fun scanQueuedDuringReplayIsNotLost() = runTest {
+        val repo = ScriptedAttendanceRepo()
+        val queue = ScanQueue(repo, FakeConnectivity().apply { isConnected.value = false }, backgroundScope)
+
+        repo.offlineTokens += "old"
+        queue.submit("old", 1)
+
+        // The replay of "old" is slow; while it is in flight, "new" fails and is queued.
+        repo.offlineTokens.clear()
+        repo.offlineTokens += "new"
+        val gate = CompletableDeferred<Unit>()
+        repo.gates["old"] = gate
+        val replay = launch { queue.replay() }
+        testScheduler.advanceUntilIdle()
+        queue.submit("new", 1)
+        assertEquals(listOf("old", "new"), queue.pending.value.map { it.token })
+
+        gate.complete(Unit)
+        replay.join()
+
+        assertEquals(listOf("old"), repo.sent)
+        assertEquals(listOf("new"), queue.pending.value.map { it.token })
+    }
+
+    @Test
+    fun unauthorizedDuringReplayKeepsTheScan() = runTest {
+        val repo = ScriptedAttendanceRepo()
+        val queue = ScanQueue(repo, FakeConnectivity().apply { isConnected.value = false }, backgroundScope)
+
+        repo.failKind = ApiError.Kind.Network
+        queue.submit("a", 1)
+        queue.submit("b", 1)
+
+        repo.failKind = ApiError.Kind.Unauthorized
+        queue.replay()
+        assertEquals(listOf("a", "b"), queue.pending.value.map { it.token })
+
+        repo.failKind = null
+        queue.replay()
+        assertEquals(listOf("a", "b"), repo.sent)
         assertEquals(0, queue.pending.value.size)
     }
 }

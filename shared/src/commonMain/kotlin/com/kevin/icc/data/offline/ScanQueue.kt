@@ -30,6 +30,8 @@ class ScanQueue(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 ) {
     private val mutex = Mutex()
+    /** Serialises replays (auto replay on reconnect vs. a manual one) so no scan is sent twice. */
+    private val replayMutex = Mutex()
     private val _pending = MutableStateFlow<List<PendingScan>>(emptyList())
     val pending: StateFlow<List<PendingScan>> = _pending.asStateFlow()
 
@@ -68,21 +70,37 @@ class ScanQueue(
         _pending.value = _pending.value + scan
     }
 
-    /** Replay all buffered scans; drop the ones that succeed or get a definitive 4xx. */
-    suspend fun replay() {
+    /**
+     * Replay all buffered scans; drop the ones that succeed or get a definitive 4xx.
+     *
+     * Only the scans actually handled are removed: anything enqueued while the replay runs stays
+     * in the queue. A 401 is not definitive (the session expired, the scan itself is fine), so the
+     * scan is kept and the replay stops until the user is signed in again.
+     */
+    suspend fun replay() = replayMutex.withLock {
         val snapshot = mutex.withLock { _pending.value }
-        val survivors = mutableListOf<PendingScan>()
+        val handled = mutableListOf<PendingScan>()
         for (scan in snapshot) {
             try {
                 attendance.scan(scan.token, scan.serviceId)
+                handled += scan
             } catch (e: IccApiException) {
-                if (e.error.kind == ApiError.Kind.Network) {
-                    survivors += scan // still offline, keep for next round
-                } else {
-                    Napier.w("Dropping unreplayable scan: ${e.error.message}", tag = "ScanQueue")
+                when (e.error.kind) {
+                    ApiError.Kind.Network -> Unit // still offline, keep for next round
+                    ApiError.Kind.Unauthorized -> {
+                        Napier.w("Session expired during replay, keeping scans", tag = "ScanQueue")
+                        break
+                    }
+                    else -> {
+                        Napier.w("Dropping unreplayable scan: ${e.error.message}", tag = "ScanQueue")
+                        handled += scan
+                    }
                 }
             }
         }
-        mutex.withLock { _pending.value = survivors }
+        mutex.withLock {
+            // Identity-based so a duplicate scan enqueued meanwhile is not removed with its twin.
+            _pending.value = _pending.value.filterNot { pending -> handled.any { it === pending } }
+        }
     }
 }
