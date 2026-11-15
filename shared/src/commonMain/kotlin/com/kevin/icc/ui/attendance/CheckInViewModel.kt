@@ -27,6 +27,8 @@ data class CheckInUiState(
     val query: String = "",
     val results: List<UserSummary> = emptyList(),
     val searching: Boolean = false,
+    /** The last member search failed (network, server): the sheet offers to retry instead of "no result". */
+    val searchFailed: Boolean = false,
     val feedback: Feedback? = null,
     val pendingCount: Int = 0,
     /** A -12 ans add is within its undo window and can still be cancelled before it reaches the server. */
@@ -110,21 +112,25 @@ class CheckInViewModel(
     }
 
     fun onQueryChange(value: String) {
-        _state.update { it.copy(query = value) }
+        _state.update { it.copy(query = value, searchFailed = false) }
         if (value.trim().length < AttendanceRepository.MIN_QUERY) {
-            _state.update { it.copy(results = emptyList()) }
+            _state.update { it.copy(results = emptyList(), searching = false) }
             return
         }
+        // Marked as searching right away, so the sheet never flashes "no result" before the request starts.
+        _state.update { it.copy(searching = true) }
         viewModelScope.launch {
-            _state.update { it.copy(searching = true) }
             runCatching { attendance.search(value) }
-                .onSuccess { r -> _state.update { it.copy(results = r, searching = false) } }
-                .onFailure { _state.update { it.copy(searching = false) } }
+                .onSuccess { r -> _state.update { it.copy(results = r, searching = false, searchFailed = false) } }
+                .onFailure { _state.update { it.copy(results = emptyList(), searching = false, searchFailed = true) } }
         }
     }
 
+    /** "Réessayer" after a failed search: same query again. */
+    fun retrySearch() = onQueryChange(_state.value.query)
+
     fun onQueryClear() {
-        _state.update { it.copy(query = "", results = emptyList(), searching = false) }
+        _state.update { it.copy(query = "", results = emptyList(), searching = false, searchFailed = false) }
     }
 
     fun checkInMember(member: UserSummary) = submitResult {
