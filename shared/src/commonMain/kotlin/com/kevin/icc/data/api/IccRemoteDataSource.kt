@@ -17,6 +17,7 @@ import com.kevin.icc.domain.model.UserSummary
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.auth.clearAuthTokens
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
@@ -35,6 +36,13 @@ class IccRemoteDataSource(
 ) {
 
     // ---- Auth ----
+    /**
+     * Drop the bearer tokens cached by the Ktor Auth plugin. The plugin only calls `loadTokens`
+     * once and then reuses its cache, so this must run whenever the signed-in user changes,
+     * otherwise requests keep going out with the previous user's token.
+     */
+    fun clearAuthTokenCache() = client.clearAuthTokens()
+
     suspend fun login(login: String, password: String): AuthTokens = call {
         client.post(IccApiRoutes.LOGIN) { setBody(LoginRequest(login, password)) }.body()
     }
