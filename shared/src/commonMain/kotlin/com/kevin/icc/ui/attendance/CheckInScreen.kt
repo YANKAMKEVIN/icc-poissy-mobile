@@ -75,6 +75,12 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import androidx.compose.foundation.background
+import org.jetbrains.compose.resources.pluralStringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextAlign
@@ -206,22 +212,8 @@ fun CheckInScreen(
                         }
                     }
 
-                    if (state.pendingCount > 0) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                                .clip(RoundedCornerShape(8.dp)).background(Color(0xFF3A2E0B)).padding(8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(stringResource(Res.string.attendance_pending_scans, state.pendingCount), color = IccColors.Gold, style = MaterialTheme.typography.labelSmall)
-                            Text(
-                                "  " + stringResource(Res.string.action_retry).uppercase(),
-                                color = IccColors.Blue,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.clickable { viewModel.retryPending() }
-                            )
-                        }
+                    if (state.isOffline || state.pendingCount > 0) {
+                        SyncStatusCard(state.isOffline, state.pendingCount, onRetry = viewModel::retryPending)
                     }
                 }
 
@@ -262,6 +254,50 @@ fun CheckInScreen(
         showManual = false
         viewModel.onQueryClear()
     })
+}
+
+/**
+ * Offline / pending-scans status, readable at a glance: whether the phone is offline, how many scans
+ * wait on the phone, and a real 48 dp "Réessayer" button when the network is back but some are left.
+ */
+@Composable
+private fun SyncStatusCard(isOffline: Boolean, pendingCount: Int, onRetry: () -> Unit) {
+    val accent = Color(0xFFFFC94D)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF3A2E0B))
+            .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+            .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(if (isOffline) "📡" else "⏳", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics {})
+        Column(Modifier.weight(1f)) {
+            Text(
+                when {
+                    isOffline && pendingCount > 0 ->
+                        stringResource(Res.string.attendance_offline) + " · " + pluralStringResource(Res.plurals.attendance_pending_scans, pendingCount, pendingCount)
+                    isOffline -> stringResource(Res.string.attendance_offline)
+                    else -> pluralStringResource(Res.plurals.attendance_pending_scans, pendingCount, pendingCount)
+                },
+                color = accent,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                stringResource(if (isOffline) Res.string.attendance_offline_hint else Res.string.attendance_pending_hint),
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (!isOffline && pendingCount > 0) {
+            TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(Res.string.action_retry).uppercase(), color = Color(0xFF4FC3F7), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
 }
 
 @Composable
