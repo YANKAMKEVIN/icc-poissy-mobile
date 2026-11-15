@@ -75,6 +75,12 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextAlign
@@ -102,6 +108,12 @@ fun CheckInScreen(
         finishedListener = { scanFlashColor = Color.Transparent }
     )
 
+    // The frame flashes with the colour of the actual result (green / amber / blue / red), once it is known,
+    // instead of green on every decoded QR code, even a duplicate or a refused badge.
+    LaunchedEffect(state.feedback) {
+        state.feedback?.let { scanFlashColor = it.kind.style().accent }
+    }
+
     com.kevin.icc.ui.components.PollingEffect(viewModel::startPolling, viewModel::stopPolling)
 
     Box(Modifier.fillMaxSize().background(IccColors.ScanBg)) {
@@ -125,10 +137,7 @@ fun CheckInScreen(
             // Scanner with corner-bracket frame
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 QrScannerView(
-                    onResult = {
-                        scanFlashColor = Color(0xFF34D399) // Success green
-                        viewModel.onBadgeScanned(it)
-                    },
+                    onResult = { viewModel.onBadgeScanned(it) },
                     onError = {},
                     torchEnabled = torchOn,
                     modifier = Modifier.fillMaxSize()
@@ -165,22 +174,7 @@ fun CheckInScreen(
                         exit = fadeOut() + shrinkVertically(),
                         modifier = Modifier.testTag(TestTags.FEEDBACK_BANNER)
                     ) {
-                        state.feedback?.let { fb ->
-                            Box(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (fb.isError) Color(0xFF3A1215) else Color(0xFF0F3D2E))
-                                    .padding(14.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    fb.message,
-                                    color = if (fb.isError) Color(0xFFFF6B6B) else Color(0xFF34D399),
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
+                        state.feedback?.let { fb -> FeedbackBanner(fb) }
                     }
 
                     if (state.canUndoChild) {
@@ -262,6 +256,57 @@ fun CheckInScreen(
         showManual = false
         viewModel.onQueryClear()
     })
+}
+
+/** Colours and symbol of each result; the symbol keeps them apart without relying on colour. */
+private class FeedbackStyle(val symbol: String, val accent: Color, val background: Color)
+
+private fun FeedbackKind.style(): FeedbackStyle = when (this) {
+    FeedbackKind.Success -> FeedbackStyle("✓", Color(0xFF34D399), Color(0xFF0F3D2E))
+    FeedbackKind.AlreadyPresent -> FeedbackStyle("!", Color(0xFFFFC94D), Color(0xFF3A2E0B))
+    FeedbackKind.Queued -> FeedbackStyle("⏳", Color(0xFF4FC3F7), Color(0xFF0B2A3A))
+    FeedbackKind.Error -> FeedbackStyle("✕", Color(0xFFFF6B6B), Color(0xFF3A1215))
+}
+
+/** Large, high-contrast result of the last check-in, readable at arm's length and announced by screen readers. */
+@Composable
+private fun FeedbackBanner(feedback: Feedback) {
+    val style = feedback.kind.style()
+    val message = feedback.message ?: stringResource(
+        when (feedback.kind) {
+            FeedbackKind.AlreadyPresent -> Res.string.attendance_feedback_already
+            FeedbackKind.Queued -> Res.string.attendance_feedback_queued
+            FeedbackKind.Error -> Res.string.attendance_feedback_error
+            FeedbackKind.Success -> Res.string.attendance_feedback_success
+        }
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(style.background)
+            .border(2.dp, style.accent, RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(style.accent), contentAlignment = Alignment.Center) {
+            Text(
+                style.symbol,
+                color = style.background,
+                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.clearAndSetSemantics {}
+            )
+        }
+        Text(
+            message,
+            color = style.accent,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f)
+        )
+    }
 }
 
 @Composable
