@@ -10,6 +10,7 @@ import com.kevin.icc.domain.model.Gender
 import com.kevin.icc.domain.model.IccApiException
 import com.kevin.icc.domain.model.ScanResult
 import com.kevin.icc.domain.model.UserSummary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,7 @@ class CheckInViewModel(
 
     private var countJob: Job? = null
     private var feedbackJob: Job? = null
+    private var searchJob: Job? = null
 
     // Displayed count = server truth + optimistic -12 ans not yet committed.
     private var serverCount = 0
@@ -111,19 +113,28 @@ class CheckInViewModel(
 
     fun onQueryChange(value: String) {
         _state.update { it.copy(query = value) }
+        // Only the latest query may publish results: a slow response for an older query
+        // must not overwrite the current one.
+        searchJob?.cancel()
         if (value.trim().length < AttendanceRepository.MIN_QUERY) {
-            _state.update { it.copy(results = emptyList()) }
+            _state.update { it.copy(results = emptyList(), searching = false) }
             return
         }
-        viewModelScope.launch {
+        searchJob = viewModelScope.launch {
             _state.update { it.copy(searching = true) }
-            runCatching { attendance.search(value) }
-                .onSuccess { r -> _state.update { it.copy(results = r, searching = false) } }
-                .onFailure { _state.update { it.copy(searching = false) } }
+            try {
+                val r = attendance.search(value)
+                _state.update { it.copy(results = r, searching = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(searching = false) }
+            }
         }
     }
 
     fun onQueryClear() {
+        searchJob?.cancel()
         _state.update { it.copy(query = "", results = emptyList(), searching = false) }
     }
 
