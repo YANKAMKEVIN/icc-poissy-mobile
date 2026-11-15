@@ -18,6 +18,8 @@ class AuthRepository(
 
     /** Login, then fetch /me to get user + capabilities, and persist the full session. */
     suspend fun login(login: String, password: String): AuthSession {
+        // Never send a previous user's cached token along with the login request.
+        remote.clearAuthTokenCache()
         val tokens = remote.login(login, password)
         // Seed the store so the /me call is authenticated.
         sessionStore.save(
@@ -28,6 +30,8 @@ class AuthRepository(
                 tokens = tokens
             )
         )
+        // Make the Auth plugin reload the new tokens from the store instead of its cache.
+        remote.clearAuthTokenCache()
         val me = remote.getMe()
         val session = AuthSession(
             user = me.user,
@@ -82,5 +86,8 @@ class AuthRepository(
     /** Change the password (POST /me/password). Session is left intact. */
     suspend fun changePassword(current: String, new: String) = remote.changePassword(current, new)
 
-    fun logout() = sessionStore.clear()
+    fun logout() {
+        sessionStore.clear()
+        remote.clearAuthTokenCache()
+    }
 }
