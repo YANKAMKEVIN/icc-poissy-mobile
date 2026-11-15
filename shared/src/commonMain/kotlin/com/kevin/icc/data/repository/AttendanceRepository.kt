@@ -24,7 +24,7 @@ open class AttendanceRepository(private val remote: IccRemoteDataSource) {
     open suspend fun scan(token: String, serviceId: Int): ScanResult = remote.scan(token, serviceId)
 
     /** Search members by name. Enforces the API's 2-char minimum client-side. */
-    suspend fun search(query: String): List<UserSummary> {
+    open suspend fun search(query: String): List<UserSummary> {
         val trimmed = query.trim()
         if (trimmed.length < MIN_QUERY) return emptyList()
         return remote.search(trimmed)
