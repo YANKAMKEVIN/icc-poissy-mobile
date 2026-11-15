@@ -48,7 +48,7 @@ open class AttendanceRepository(private val remote: IccRemoteDataSource) {
         )
     )
 
-    suspend fun checkInChild(serviceId: Int): ScanResult = remote.child(serviceId)
+    open suspend fun checkInChild(serviceId: Int): ScanResult = remote.child(serviceId)
 
     suspend fun count(serviceId: Int): Int = remote.count(serviceId).count
 

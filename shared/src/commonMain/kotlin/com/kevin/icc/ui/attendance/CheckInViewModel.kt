@@ -10,6 +10,7 @@ import com.kevin.icc.domain.model.Gender
 import com.kevin.icc.domain.model.IccApiException
 import com.kevin.icc.domain.model.ScanResult
 import com.kevin.icc.domain.model.UserSummary
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -144,11 +145,17 @@ class CheckInViewModel(
     fun checkInChild() {
         pendingChild += 1
         _state.update { it.copy(count = displayed(), canUndoChild = true) }
-        val job = viewModelScope.launch {
+        lateinit var job: Job
+        job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             delay(UNDO_WINDOW_MS)
+            // Past the undo window: from here on the add is being sent and can no longer be
+            // cancelled, so it leaves the undo stack (itself, not whichever job is first).
+            childJobs.remove(job)
+            _state.update { it.copy(canUndoChild = childJobs.isNotEmpty()) }
             commitOneChild()
         }
         childJobs.addLast(job)
+        job.start()
     }
 
     private suspend fun commitOneChild() {
@@ -159,7 +166,6 @@ class CheckInViewModel(
             _state.update { it.copy(feedback = Feedback(e.error.userMessage(), isError = true)) }
         } finally {
             pendingChild = (pendingChild - 1).coerceAtLeast(0)
-            childJobs.removeFirstOrNull()
             _state.update { it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty()) }
         }
     }
