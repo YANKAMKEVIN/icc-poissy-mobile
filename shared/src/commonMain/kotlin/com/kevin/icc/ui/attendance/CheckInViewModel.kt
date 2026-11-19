@@ -36,6 +36,8 @@ data class CheckInUiState(
     val query: String = "",
     val results: List<UserSummary> = emptyList(),
     val searching: Boolean = false,
+    /** The last member search failed (network, server): the sheet offers to retry instead of "no result". */
+    val searchFailed: Boolean = false,
     val feedback: Feedback? = null,
     val pendingCount: Int = 0,
     /** No network: scans are kept on the phone and sent when it comes back. */
@@ -137,7 +139,7 @@ class CheckInViewModel(
     }
 
     fun onQueryChange(value: String) {
-        _state.update { it.copy(query = value) }
+        _state.update { it.copy(query = value, searchFailed = false) }
         // Only the latest query may publish results: a slow response for an older query
         // must not overwrite the current one.
         searchJob?.cancel()
@@ -145,22 +147,26 @@ class CheckInViewModel(
             _state.update { it.copy(results = emptyList(), searching = false) }
             return
         }
+        // Marked as searching right away, so the sheet never flashes "no result" before the request starts.
+        _state.update { it.copy(searching = true) }
         searchJob = viewModelScope.launch {
-            _state.update { it.copy(searching = true) }
             try {
                 val r = attendance.search(value)
-                _state.update { it.copy(results = r, searching = false) }
+                _state.update { it.copy(results = r, searching = false, searchFailed = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(searching = false) }
+                _state.update { it.copy(results = emptyList(), searching = false, searchFailed = true) }
             }
         }
     }
 
+    /** "Réessayer" after a failed search: same query again. */
+    fun retrySearch() = onQueryChange(_state.value.query)
+
     fun onQueryClear() {
         searchJob?.cancel()
-        _state.update { it.copy(query = "", results = emptyList(), searching = false) }
+        _state.update { it.copy(query = "", results = emptyList(), searching = false, searchFailed = false) }
     }
 
     fun checkInMember(member: UserSummary) = submitResult {

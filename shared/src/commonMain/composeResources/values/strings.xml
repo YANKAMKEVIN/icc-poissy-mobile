@@ -53,6 +53,9 @@
     <string name="attendance_offline_hint">Les scans sont gardés sur le téléphone et envoyés au retour du réseau.</string>
     <string name="attendance_pending_hint">Pas encore envoyés au serveur.</string>
     <string name="attendance_search_hint">Nom ou prénom… (min. 2 lettres)</string>
+    <string name="attendance_search_empty">Aucun membre trouvé pour « %1$s ».</string>
+    <string name="attendance_search_as_guest">Enregistrer comme invité</string>
+    <string name="attendance_search_error">Recherche impossible. Vérifiez votre connexion et réessayez.</string>
 
     <!-- Biometric -->
     <string name="biometric_title">Authentification requise</string>

@@ -83,6 +83,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.TextButton
+import com.kevin.icc.data.repository.AttendanceRepository
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextAlign
@@ -240,10 +243,18 @@ fun CheckInScreen(
     if (showGuest) GuestSheet(onDismiss = { showGuest = false }) { fn, ln, g, fv ->
         viewModel.checkInGuest(fn, ln, g, fv); showGuest = false
     }
-    if (showManual) ManualSheet(state, viewModel, onDismiss = { 
-        showManual = false
-        viewModel.onQueryClear()
-    })
+    if (showManual) ManualSheet(
+        state, viewModel,
+        onDismiss = {
+            showManual = false
+            viewModel.onQueryClear()
+        },
+        onGuest = {
+            showManual = false
+            viewModel.onQueryClear()
+            showGuest = true
+        }
+    )
 }
 
 /** Colours and symbol of each result; the symbol keeps them apart without relying on colour. */
@@ -430,8 +441,9 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDismiss: () -> Unit) {
+private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDismiss: () -> Unit, onGuest: () -> Unit) {
     val sheet = rememberModalBottomSheetState()
+    val focusManager = LocalFocusManager.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.fillMaxWidth()
@@ -447,8 +459,26 @@ private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDi
                 label = { Text(stringResource(Res.string.attendance_search_hint)) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().testTag(TestTags.MANUAL_SEARCH_FIELD)
             )
+            val ready = state.query.trim().length >= AttendanceRepository.MIN_QUERY
+            when {
+                state.searching -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = IccColors.Blue)
+                state.searchFailed -> SearchMessage(
+                    stringResource(Res.string.attendance_search_error),
+                    stringResource(Res.string.action_retry),
+                    isError = true,
+                    onAction = viewModel::retrySearch
+                )
+                ready && state.results.isEmpty() -> SearchMessage(
+                    stringResource(Res.string.attendance_search_empty, state.query.trim()),
+                    stringResource(Res.string.attendance_search_as_guest),
+                    isError = false,
+                    onAction = onGuest
+                )
+            }
             LazyColumn(
                 modifier = Modifier.heightIn(max = 360.dp).testTag(TestTags.MANUAL_SHEET_LIST),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -468,6 +498,27 @@ private fun ManualSheet(state: CheckInUiState, viewModel: CheckInViewModel, onDi
                 viewModel.onQueryClear()
                 onDismiss() 
             }, modifier = Modifier.fillMaxWidth().testTag(TestTags.MANUAL_SHEET_CANCEL)) { Text("Annuler") }
+        }
+    }
+}
+
+/** Search outcome when there is nothing to list: no member found (offer to add a guest) or a failed request (retry). */
+@Composable
+private fun SearchMessage(text: String, action: String, isError: Boolean, onAction: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text,
+            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+        TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(action, color = IccColors.Blue, fontWeight = FontWeight.SemiBold)
         }
     }
 }
