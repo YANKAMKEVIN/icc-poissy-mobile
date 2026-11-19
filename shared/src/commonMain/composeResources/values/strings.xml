@@ -41,11 +41,17 @@
     <string name="attendance_child_under_12">-12 ans</string>
     <string name="attendance_presents">PRÉSENTS</string>
     <string name="attendance_undo_child">🧒 −12 ans ajouté</string>
-    <string name="attendance_pending_scans">%d en attente</string>
     <string name="attendance_feedback_success">Présence enregistrée</string>
     <string name="attendance_feedback_already">Déjà pointé pour ce culte</string>
     <string name="attendance_feedback_queued">Hors ligne : scan mis en attente</string>
     <string name="attendance_feedback_error">Scan refusé</string>
+    <plurals name="attendance_pending_scans">
+        <item quantity="one">%1$d scan en attente</item>
+        <item quantity="other">%1$d scans en attente</item>
+    </plurals>
+    <string name="attendance_offline">Hors ligne</string>
+    <string name="attendance_offline_hint">Les scans sont gardés sur le téléphone et envoyés au retour du réseau.</string>
+    <string name="attendance_pending_hint">Pas encore envoyés au serveur.</string>
     <string name="attendance_search_hint">Nom ou prénom… (min. 2 lettres)</string>
 
     <!-- Biometric -->

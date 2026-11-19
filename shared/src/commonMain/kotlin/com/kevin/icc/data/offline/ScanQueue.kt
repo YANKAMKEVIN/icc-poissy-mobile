@@ -42,6 +42,9 @@ class ScanQueue(
     private val _pending = MutableStateFlow<List<PendingScan>>(emptyList())
     val pending: StateFlow<List<PendingScan>> = _pending.asStateFlow()
 
+    /** Network state as the queue sees it: offline scans are kept and replayed when it turns true. */
+    val isOnline: StateFlow<Boolean> = connectivity.isConnected
+
     init {
         // Automatic replay when connection is restored
         scope.launch {

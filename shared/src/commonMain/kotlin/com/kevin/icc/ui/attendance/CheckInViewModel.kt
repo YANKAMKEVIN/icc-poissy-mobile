@@ -38,6 +38,8 @@ data class CheckInUiState(
     val searching: Boolean = false,
     val feedback: Feedback? = null,
     val pendingCount: Int = 0,
+    /** No network: scans are kept on the phone and sent when it comes back. */
+    val isOffline: Boolean = false,
     /** A -12 ans add is within its undo window and can still be cancelled before it reaches the server. */
     val canUndoChild: Boolean = false
 )
@@ -63,6 +65,9 @@ class CheckInViewModel(
     private fun displayed() = serverCount + pendingChild
 
     init {
+        viewModelScope.launch {
+            scanQueue.isOnline.collect { online -> _state.update { it.copy(isOffline = !online) } }
+        }
         // The pending-scans badge tracks a local flow — always safe to observe.
         viewModelScope.launch {
             scanQueue.pending.collect { pending ->
