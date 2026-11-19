@@ -4,6 +4,7 @@ import com.kevin.icc.core.platform.ConnectivityObserver
 import com.kevin.icc.data.repository.AttendanceRepository
 import com.kevin.icc.domain.model.ApiError
 import com.kevin.icc.domain.model.IccApiException
+import com.kevin.icc.domain.model.ScanResult
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,12 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** What happened to a submitted scan: answered by the server, or kept for a later replay. */
+sealed interface ScanOutcome {
+    data class Sent(val result: ScanResult) : ScanOutcome
+    data object Queued : ScanOutcome
+}
 
 /** A scan that failed to reach the server and is awaiting replay. */
 data class PendingScan(val token: String, val serviceId: Int)
@@ -52,15 +59,15 @@ class ScanQueue(
     /**
      * Tries a scan immediately; on a *network* failure it is queued for later.
      * Application errors (4xx) are surfaced to the caller and never queued.
+     * The outcome tells a scan the server answered (possibly "already present") from a queued one.
      */
-    suspend fun submit(token: String, serviceId: Int): Result<Unit> =
+    suspend fun submit(token: String, serviceId: Int): Result<ScanOutcome> =
         try {
-            attendance.scan(token, serviceId)
-            Result.success(Unit)
+            Result.success(ScanOutcome.Sent(attendance.scan(token, serviceId)))
         } catch (e: IccApiException) {
             if (e.error.kind == ApiError.Kind.Network) {
                 enqueue(PendingScan(token, serviceId))
-                Result.success(Unit)
+                Result.success(ScanOutcome.Queued)
             } else {
                 Result.failure(e)
             }

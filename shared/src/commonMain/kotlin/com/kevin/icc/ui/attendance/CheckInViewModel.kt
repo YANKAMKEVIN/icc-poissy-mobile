@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kevin.icc.core.platform.HapticFeedback
 import com.kevin.icc.data.api.userMessage
+import com.kevin.icc.data.offline.ScanOutcome
 import com.kevin.icc.data.offline.ScanQueue
 import com.kevin.icc.data.repository.AttendanceRepository
 import com.kevin.icc.domain.model.Gender
@@ -21,7 +22,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-data class Feedback(val message: String, val isError: Boolean)
+/** How a check-in went, so the banner, its colour, the frame flash and the vibration never look alike. */
+enum class FeedbackKind { Success, AlreadyPresent, Queued, Error }
+
+/** [message] null: the screen shows the default text of [kind]. */
+data class Feedback(val message: String?, val kind: FeedbackKind) {
+    val isError: Boolean get() = kind == FeedbackKind.Error
+}
 
 data class CheckInUiState(
     val serviceId: Int,
@@ -98,16 +105,28 @@ class CheckInViewModel(
     fun onBadgeScanned(token: String) {
         viewModelScope.launch {
             scanQueue.submit(token, serviceId)
-                .onSuccess {
-                    haptic.success()
-                    show("Présence enregistrée", isError = false)
-                    refreshCount()
+                .onSuccess { outcome ->
+                    when (outcome) {
+                        is ScanOutcome.Sent -> {
+                            showResult(outcome.result, fallbackName = null)
+                            refreshCount()
+                        }
+                        // Offline: kept for replay, not counted yet. Say so instead of "Présence enregistrée".
+                        ScanOutcome.Queued -> {
+                            haptic.warning()
+                            show(null, FeedbackKind.Queued)
+                        }
+                    }
                 }
                 .onFailure { e ->
                     val error = (e as? IccApiException)?.error
-                    if (error?.kind == com.kevin.icc.domain.model.ApiError.Kind.Conflict) haptic.warning()
-                    else haptic.error()
-                    show(error?.userMessage() ?: "Scan refusé", isError = true)
+                    if (error?.kind == com.kevin.icc.domain.model.ApiError.Kind.Conflict) {
+                        haptic.warning()
+                        show(error.userMessage(), FeedbackKind.AlreadyPresent)
+                    } else {
+                        haptic.error()
+                        show(error?.userMessage() ?: "Scan refusé", FeedbackKind.Error)
+                    }
                 }
         }
     }
@@ -174,7 +193,7 @@ class CheckInViewModel(
             attendance.checkInChild(serviceId)
             serverCount += 1
         } catch (e: IccApiException) {
-            _state.update { it.copy(feedback = Feedback(e.error.userMessage(), isError = true)) }
+            _state.update { it.copy(feedback = Feedback(e.error.userMessage(), FeedbackKind.Error)) }
         } finally {
             pendingChild = (pendingChild - 1).coerceAtLeast(0)
             _state.update { it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty()) }
@@ -189,7 +208,7 @@ class CheckInViewModel(
         _state.update {
             it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty())
         }
-        show("−12 ans retiré", isError = false)
+        show("−12 ans retiré", FeedbackKind.Success)
     }
 
     fun retryPending() { viewModelScope.launch { scanQueue.replay(); refreshCount() } }
@@ -202,27 +221,31 @@ class CheckInViewModel(
     private fun submitResult(block: suspend () -> ScanResult) {
         viewModelScope.launch {
             try {
-                val result = block()
-                val name = result.user ?: "Membre"
-                if (result.alreadyPresent) {
-                    haptic.warning()
-                    show("$name déjà présent", isError = false)
-                } else {
-                    haptic.success()
-                    show("$name enregistré", isError = false)
-                }
+                showResult(block(), fallbackName = "Membre")
                 _state.update { it.copy(query = "", results = emptyList()) }
                 refreshCount()
             } catch (e: IccApiException) {
                 haptic.error()
-                show(e.error.userMessage(), isError = true)
+                show(e.error.userMessage(), FeedbackKind.Error)
             }
         }
     }
 
-    private fun show(message: String, isError: Boolean) {
+    /** "Jean déjà présent" (amber, warning vibration) vs "Jean enregistré" (green, success vibration). */
+    private fun showResult(result: ScanResult, fallbackName: String?) {
+        val name = result.user ?: fallbackName
+        if (result.alreadyPresent) {
+            haptic.warning()
+            show(name?.let { "$it déjà présent" }, FeedbackKind.AlreadyPresent)
+        } else {
+            haptic.success()
+            show(name?.let { "$it enregistré" } ?: "Présence enregistrée", FeedbackKind.Success)
+        }
+    }
+
+    private fun show(message: String?, kind: FeedbackKind) {
         feedbackJob?.cancel()
-        _state.update { it.copy(feedback = Feedback(message, isError)) }
+        _state.update { it.copy(feedback = Feedback(message, kind)) }
         feedbackJob = viewModelScope.launch {
             delay(3_000)
             _state.update { it.copy(feedback = null) }
