@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         AndroidContextProvider.initialize(this)
         AppBuildConfig.isDevEnvironment = BuildConfig.FLAVOR == "dev"
+        AppBuildConfig.versionName = BuildConfig.VERSION_NAME
         initLogger()
 
         // Bridge suspend permission requests (e.g. driver GPS) to the system prompt.

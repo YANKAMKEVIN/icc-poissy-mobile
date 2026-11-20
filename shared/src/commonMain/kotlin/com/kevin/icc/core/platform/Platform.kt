@@ -13,4 +13,7 @@ expect val isIOS: Boolean
  */
 object AppBuildConfig {
     var isDevEnvironment: Boolean = false
+
+    /** Version shown to users (e.g. at the foot of the login screen); empty until set at startup. */
+    var versionName: String = ""
 }

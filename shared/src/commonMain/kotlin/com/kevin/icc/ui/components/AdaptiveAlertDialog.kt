@@ -51,6 +51,7 @@ private val IosSeparator = Color(0xFF3C3C43).copy(alpha = 0.22f)
  *  - Android: Material 3 [AlertDialog].
  *  - iOS: a native-looking UIAlertController-style alert (centered 270pt card, centered
  *    title/message, full-width buttons split by hairline dividers, blue/red text).
+ * [dismissText] null: a single-button information alert (only [confirmText]).
  */
 @Composable
 fun AdaptiveAlertDialog(
@@ -59,7 +60,7 @@ fun AdaptiveAlertDialog(
     confirmText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismissText: String = "Annuler",
+    dismissText: String? = "Annuler",
     confirmDestructive: Boolean = false
 ) {
     if (!isIOS) {
@@ -76,7 +77,7 @@ fun AdaptiveAlertDialog(
                     )
                 }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(dismissText) } }
+            dismissButton = dismissText?.let { text -> { TextButton(onClick = onDismiss) { Text(text) } } }
         )
         return
     }
@@ -124,9 +125,11 @@ fun AdaptiveAlertDialog(
             }
             val confirmColor = if (confirmDestructive) IosRed else IosBlue
             // iOS stacks buttons vertically when labels are too long to sit side by side.
-            val stack = dismissText.length + confirmText.length > 16
+            val stack = dismissText != null && dismissText.length + confirmText.length > 16
             HorizontalDivider(color = IosSeparator, thickness = 0.5.dp)
-            if (stack) {
+            if (dismissText == null) {
+                IosAlertAction(confirmText, confirmColor, bold = true, modifier = Modifier.fillMaxWidth(), onClick = onConfirm)
+            } else if (stack) {
                 // Action on top, "cancel" (bold) at the bottom — the iOS convention.
                 IosAlertAction(confirmText, confirmColor, bold = false, modifier = Modifier.fillMaxWidth(), onClick = onConfirm)
                 HorizontalDivider(color = IosSeparator, thickness = 0.5.dp)

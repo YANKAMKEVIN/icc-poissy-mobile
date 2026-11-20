@@ -74,6 +74,13 @@ import iccmobile.shared.generated.resources.login_error_invalid_email
 import iccmobile.shared.generated.resources.login_password_label
 import iccmobile.shared.generated.resources.login_title
 import iccmobile.shared.generated.resources.login_username_label
+import iccmobile.shared.generated.resources.login_forgot_message
+import iccmobile.shared.generated.resources.login_forgot_password
+import iccmobile.shared.generated.resources.login_forgot_title
+import iccmobile.shared.generated.resources.login_version
+import iccmobile.shared.generated.resources.action_understood
+import androidx.compose.material3.TextButton
+import com.kevin.icc.ui.components.AdaptiveAlertDialog
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.runtime.remember
@@ -93,6 +100,18 @@ fun LoginScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var passwordVisible by remember { mutableStateOf(false) }
+    var showForgotPassword by remember { mutableStateOf(false) }
+
+    if (showForgotPassword) {
+        AdaptiveAlertDialog(
+            title = stringResource(Res.string.login_forgot_title),
+            message = stringResource(Res.string.login_forgot_message),
+            confirmText = stringResource(Res.string.action_understood),
+            dismissText = null,
+            onConfirm = { showForgotPassword = false },
+            onDismiss = { showForgotPassword = false }
+        )
+    }
 
     // Surface errors as a floating snackbar instead of a raw inline message.
     LaunchedEffect(state.error) {
@@ -268,6 +287,23 @@ fun LoginScreen(
                     }
                     Text(stringResource(Res.string.login_button), fontWeight = FontWeight.Black)
                 }
+
+                // A servant locked out on Sunday morning knows who can help, without looking for someone.
+                TextButton(
+                    onClick = { showForgotPassword = true },
+                    modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(Res.string.login_forgot_password), color = IccColors.Blue, fontWeight = FontWeight.SemiBold)
+                }
+              }
+              val version = com.kevin.icc.core.platform.AppBuildConfig.versionName
+              if (version.isNotBlank() && !imeVisible) {
+                  Text(
+                      stringResource(Res.string.login_version, version),
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+                  )
               }
             }
         }
