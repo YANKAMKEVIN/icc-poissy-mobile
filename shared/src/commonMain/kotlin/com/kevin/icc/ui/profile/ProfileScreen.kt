@@ -46,12 +46,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -165,17 +161,8 @@ fun ProfileScreen(
         }
     }
 
-    // Push-in entrance: slide from the right (iOS-like navigation push).
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    val screenIn by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(300),
-        label = "profileIn"
-    )
-
+    // The push / pop transition is drawn by RootScreen (same as the Affluence steps).
     Scaffold(
-        modifier = Modifier.graphicsLayer { translationX = (1f - screenIn) * size.width },
         topBar = {
             TopAppBar(
                 title = { Text(if (editing) "Modifier le profil" else "Profil", fontWeight = FontWeight.Black) },

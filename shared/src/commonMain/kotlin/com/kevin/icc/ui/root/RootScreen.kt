@@ -66,6 +66,7 @@ import com.kevin.icc.ui.attendance.StatsFlow
 import com.kevin.icc.ui.components.AppGlyph
 import com.kevin.icc.ui.components.AppIcon
 import com.kevin.icc.ui.components.Avatar
+import com.kevin.icc.ui.components.pushTransform
 import com.kevin.icc.ui.profile.ProfileScreen
 import com.kevin.icc.ui.navette.admin.AdminShuttlesScreen
 import com.kevin.icc.ui.navette.driver.DriverScreen
@@ -120,130 +121,137 @@ fun RootScreen(
 
     var showProfile by remember { mutableStateOf(false) }
 
-    if (showProfile) {
-        ProfileScreen(
-            session = session,
-            biometricEnabled = biometricEnabled,
-            onToggleBiometric = viewModel::toggleBiometric,
-            scanSoundEnabled = scanSoundEnabled,
-            onToggleScanSound = viewModel::toggleScanSound,
-            themeMode = themeMode,
-            onThemeModeChange = viewModel::setThemeMode,
-            onLogout = onLogout,
-            onBack = { showProfile = false }
-        )
-        return
-    }
+    // The profile slides in and out like the Affluence steps, instead of replacing the screen at once.
+    AnimatedContent(
+        targetState = showProfile,
+        transitionSpec = { pushTransform(forward = targetState) },
+        label = "profile"
+    ) { profileOpen ->
+        if (profileOpen) {
+            ProfileScreen(
+                session = session,
+                biometricEnabled = biometricEnabled,
+                onToggleBiometric = viewModel::toggleBiometric,
+                scanSoundEnabled = scanSoundEnabled,
+                onToggleScanSound = viewModel::toggleScanSound,
+                themeMode = themeMode,
+                onThemeModeChange = viewModel::setThemeMode,
+                onLogout = onLogout,
+                onBack = { showProfile = false }
+            )
+            return@AnimatedContent
+        }
 
-    // From a secondary tab, system back returns to the first tab rather than leaving the app.
-    // (Deeper flows like the check-in scan register their own BackHandler and take precedence.)
-    PlatformBackHandler(enabled = !immersive && tabs.size > 1 && selected != tabs.first()) {
-        selected = tabs.first()
-    }
+        // From a secondary tab, system back returns to the first tab rather than leaving the app.
+        // (Deeper flows like the check-in scan register their own BackHandler and take precedence.)
+        PlatformBackHandler(enabled = !immersive && tabs.size > 1 && selected != tabs.first()) {
+            selected = tabs.first()
+        }
 
-    if (showSync) {
-        PendingScansSheet(
-            count = pendingScans,
-            syncing = syncing,
-            lastAttempt = lastSyncAttempt,
-            isConnected = isConnected,
-            onSendNow = viewModel::sendPendingScans,
-            onDismiss = { showSync = false }
-        )
-    }
+        if (showSync) {
+            PendingScansSheet(
+                count = pendingScans,
+                syncing = syncing,
+                lastAttempt = lastSyncAttempt,
+                isConnected = isConnected,
+                onSendNow = viewModel::sendPendingScans,
+                onDismiss = { showSync = false }
+            )
+        }
 
-    Scaffold(
-        topBar = {
-            if (!immersive) {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(titleResFor(selected)), fontWeight = FontWeight.Black)
-                            AnimatedVisibility(
-                                visible = pendingScans > 0,
-                                enter = fadeIn() + expandHorizontally(),
-                                exit = fadeOut() + shrinkHorizontally()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .padding(start = 12.dp)
-                                        .clip(CircleShape)
-                                        .background(IccColors.Gold.copy(alpha = 0.15f))
-                                        .clickable { showSync = true }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                        .testTag(TestTags.SYNC_BADGE),
-                                    verticalAlignment = Alignment.CenterVertically
+        Scaffold(
+            topBar = {
+                if (!immersive) {
+                    TopAppBar(
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(titleResFor(selected)), fontWeight = FontWeight.Black)
+                                AnimatedVisibility(
+                                    visible = pendingScans > 0,
+                                    enter = fadeIn() + expandHorizontally(),
+                                    exit = fadeOut() + shrinkHorizontally()
                                 ) {
-                                    SyncIcon(spinning = syncing, sizeDp = 16)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        pendingScans.toString(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = IccColors.Gold
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .padding(start = 12.dp)
+                                            .clip(CircleShape)
+                                            .background(IccColors.Gold.copy(alpha = 0.15f))
+                                            .clickable { showSync = true }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            .testTag(TestTags.SYNC_BADGE),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        SyncIcon(spinning = syncing, sizeDp = 16)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            pendingScans.toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = IccColors.Gold
+                                        )
+                                    }
                                 }
                             }
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { showProfile = true }) {
-                            Avatar(url = session.user.avatar, name = session.user.displayName, sizeDp = 34)
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors()
-                )
-            }
-        },
-        bottomBar = {
-            // Android keeps an opaque Material NavigationBar. iOS uses a translucent glass bar
-            // overlaid over the content (below) so the content shows through it.
-            if (!immersive && tabs.size > 1 && !isIOS) {
-                NavigationBar(Modifier.testTag(TestTags.TAB_BAR)) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = selected == tab,
-                            onClick = { selected = tab },
-                            icon = { AppIcon(glyphFor(tab), tint = LocalContentColor.current, sizeDp = 24) },
-                            label = { Text(stringResource(tab.labelRes)) }
-                        )
-                    }
-                }
-            }
-        },
-        // iOS: let the content flow to the very bottom so it shows through the glass bar.
-        contentWindowInsets = if (isIOS) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            Box(Modifier.fillMaxSize()) {
-                AnimatedContent(
-                    targetState = selected,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "tab"
-                ) { targetSelected ->
-                    when (targetSelected) {
-                        AppTab.Passenger -> PassengerScreen()
-                        AppTab.Driver -> DriverScreen()
-                        AppTab.AdminShuttles -> AdminShuttlesScreen()
-                        AppTab.Attendance -> AttendanceFlow(
-                            capabilities = session.capabilities,
-                            onImmersiveChange = {
-                                immersive = it
-                                viewModel.setScannerOpen(it)
+                        },
+                        actions = {
+                            IconButton(onClick = { showProfile = true }) {
+                                Avatar(url = session.user.avatar, name = session.user.displayName, sizeDp = 34)
                             }
-                        )
-                        AppTab.Stats -> StatsFlow()
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors()
+                    )
+                }
+            },
+            bottomBar = {
+                // Android keeps an opaque Material NavigationBar. iOS uses a translucent glass bar
+                // overlaid over the content (below) so the content shows through it.
+                if (!immersive && tabs.size > 1 && !isIOS) {
+                    NavigationBar(Modifier.testTag(TestTags.TAB_BAR)) {
+                        tabs.forEach { tab ->
+                            NavigationBarItem(
+                                selected = selected == tab,
+                                onClick = { selected = tab },
+                                icon = { AppIcon(glyphFor(tab), tint = LocalContentColor.current, sizeDp = 24) },
+                                label = { Text(stringResource(tab.labelRes)) }
+                            )
+                        }
                     }
                 }
-            }
-            // iOS translucent (Liquid-Glass-like) tab bar over the content.
-            if (!immersive && tabs.size > 1 && isIOS) {
-                IosTabBar(
-                    tabs = tabs,
-                    selected = selected,
-                    onSelect = { selected = it },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
+            },
+            // iOS: let the content flow to the very bottom so it shows through the glass bar.
+            contentWindowInsets = if (isIOS) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                Box(Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = selected,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "tab"
+                    ) { targetSelected ->
+                        when (targetSelected) {
+                            AppTab.Passenger -> PassengerScreen()
+                            AppTab.Driver -> DriverScreen()
+                            AppTab.AdminShuttles -> AdminShuttlesScreen()
+                            AppTab.Attendance -> AttendanceFlow(
+                                capabilities = session.capabilities,
+                                onImmersiveChange = {
+                                    immersive = it
+                                    viewModel.setScannerOpen(it)
+                                }
+                            )
+                            AppTab.Stats -> StatsFlow()
+                        }
+                    }
+                }
+                // iOS translucent (Liquid-Glass-like) tab bar over the content.
+                if (!immersive && tabs.size > 1 && isIOS) {
+                    IosTabBar(
+                        tabs = tabs,
+                        selected = selected,
+                        onSelect = { selected = it },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
             }
         }
     }
