@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kevin.icc.core.platform.HapticFeedback
 import com.kevin.icc.core.platform.ScanSounds
+import com.kevin.icc.core.util.currentTimeLabel
 import com.kevin.icc.data.api.userMessage
 import com.kevin.icc.data.offline.ScanOutcome
 import com.kevin.icc.data.offline.ScanQueue
@@ -31,6 +32,22 @@ data class Feedback(val message: String?, val kind: FeedbackKind) {
     val isError: Boolean get() = kind == FeedbackKind.Error
 }
 
+/** How someone was checked in, shown next to each line of "Derniers pointages". */
+enum class CheckInMode { Qr, Manual, Guest, Child }
+
+/**
+ * One check-in made on this phone during the session. [name] is null when unknown (a badge
+ * the server did not name, an anonymous guest, a child); [pending] while the scan waits offline.
+ */
+data class RecentCheckIn(
+    val id: Long,
+    val name: String?,
+    val time: String,
+    val mode: CheckInMode,
+    val pending: Boolean = false,
+    internal val token: String? = null
+)
+
 data class CheckInUiState(
     val serviceId: Int,
     val count: Int = 0,
@@ -44,7 +61,9 @@ data class CheckInUiState(
     /** No network: scans are kept on the phone and sent when it comes back. */
     val isOffline: Boolean = false,
     /** A -12 ans add is within its undo window and can still be cancelled before it reaches the server. */
-    val canUndoChild: Boolean = false
+    val canUndoChild: Boolean = false,
+    /** Latest check-ins of the session, newest first, at most [CheckInViewModel.RECENT_MAX]. */
+    val recent: List<RecentCheckIn> = emptyList()
 )
 
 class CheckInViewModel(
@@ -52,7 +71,9 @@ class CheckInViewModel(
     private val attendance: AttendanceRepository,
     private val scanQueue: ScanQueue,
     private val haptic: HapticFeedback,
-    private val sounds: ScanSounds = ScanSounds.Silent
+    private val sounds: ScanSounds = ScanSounds.Silent,
+    /** Wall-clock "HH:mm" of a check-in; injectable for tests. */
+    private val clock: () -> String = ::currentTimeLabel
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CheckInUiState(serviceId))
@@ -66,6 +87,9 @@ class CheckInViewModel(
     private var serverCount = 0
     private var pendingChild = 0
     private val childJobs = ArrayDeque<Job>()
+    /** The "Derniers pointages" line of each -12 ans add, removed if the add is undone or fails. */
+    private val childEntries = mutableMapOf<Job, Long>()
+    private var nextRecentId = 0L
     private fun displayed() = serverCount + pendingChild
 
     init {
@@ -76,7 +100,14 @@ class CheckInViewModel(
         viewModelScope.launch {
             scanQueue.pending.collect { pending ->
                 val oldSize = _state.value.pendingCount
-                _state.update { it.copy(pendingCount = pending.size) }
+                // A queued scan stays "en attente d'envoi" in the recent list while it is still in the queue.
+                val waiting = pending.filter { it.serviceId == serviceId }.map { it.token }.toSet()
+                _state.update { s ->
+                    s.copy(
+                        pendingCount = pending.size,
+                        recent = s.recent.map { r -> if (r.pending && r.token !in waiting) r.copy(pending = false) else r }
+                    )
+                }
                 // If the queue just cleared, refresh the count to show replayed scans in the total
                 if (oldSize > 0 && pending.isEmpty()) {
                     refreshCount()
@@ -118,11 +149,13 @@ class CheckInViewModel(
                     when (outcome) {
                         is ScanOutcome.Sent -> {
                             showResult(outcome.result, fallbackName = null)
+                            if (!outcome.result.alreadyPresent) addRecent(outcome.result.user, CheckInMode.Qr)
                             refreshCount()
                         }
                         // Offline: kept for replay, not counted yet. Say so instead of "Présence enregistrée".
                         ScanOutcome.Queued -> {
                             signalWarning()
+                            addRecent(null, CheckInMode.Qr, pendingToken = token)
                             show(null, FeedbackKind.Queued)
                         }
                     }
@@ -171,13 +204,14 @@ class CheckInViewModel(
         _state.update { it.copy(query = "", results = emptyList(), searching = false, searchFailed = false) }
     }
 
-    fun checkInMember(member: UserSummary) = submitResult {
+    fun checkInMember(member: UserSummary) = submitResult(CheckInMode.Manual, member.name) {
         attendance.checkInMember(member.id, serviceId)
     }
 
-    fun checkInGuest(firstname: String, lastname: String, gender: Gender?, firstVisit: Boolean) = submitResult {
-        attendance.checkInGuest(serviceId, firstname, lastname, gender, firstVisit)
-    }
+    fun checkInGuest(firstname: String, lastname: String, gender: Gender?, firstVisit: Boolean) =
+        submitResult(CheckInMode.Guest, "$firstname $lastname".trim().ifBlank { null }) {
+            attendance.checkInGuest(serviceId, firstname, lastname, gender, firstVisit)
+        }
 
     /**
      * -12 ans quick-add with an undo window: the count rises immediately, but the server POST is
@@ -195,17 +229,19 @@ class CheckInViewModel(
             // cancelled, so it leaves the undo stack (itself, not whichever job is first).
             childJobs.remove(job)
             _state.update { it.copy(canUndoChild = childJobs.isNotEmpty()) }
-            commitOneChild()
+            commitOneChild(childEntries.remove(job))
         }
         childJobs.addLast(job)
+        childEntries[job] = addRecent(null, CheckInMode.Child)
         job.start()
     }
 
-    private suspend fun commitOneChild() {
+    private suspend fun commitOneChild(entryId: Long?) {
         try {
             attendance.checkInChild(serviceId)
             serverCount += 1
         } catch (e: IccApiException) {
+            removeRecent(entryId)
             _state.update { it.copy(feedback = Feedback(e.error.userMessage(), FeedbackKind.Error)) }
         } finally {
             pendingChild = (pendingChild - 1).coerceAtLeast(0)
@@ -217,6 +253,7 @@ class CheckInViewModel(
     fun undoLastChild() {
         val job = childJobs.removeLastOrNull() ?: return
         job.cancel()
+        removeRecent(childEntries.remove(job))
         pendingChild = (pendingChild - 1).coerceAtLeast(0)
         _state.update {
             it.copy(count = displayed(), canUndoChild = childJobs.isNotEmpty())
@@ -231,10 +268,12 @@ class CheckInViewModel(
         _state.update { it.copy(feedback = null) }
     }
 
-    private fun submitResult(block: suspend () -> ScanResult) {
+    private fun submitResult(mode: CheckInMode, name: String?, block: suspend () -> ScanResult) {
         viewModelScope.launch {
             try {
-                showResult(block(), fallbackName = "Membre")
+                val result = block()
+                showResult(result, fallbackName = "Membre")
+                if (!result.alreadyPresent) addRecent(name ?: result.user, mode)
                 _state.update { it.copy(query = "", results = emptyList()) }
                 refreshCount()
             } catch (e: IccApiException) {
@@ -256,6 +295,19 @@ class CheckInViewModel(
         }
     }
 
+    /** Adds a line on top of "Derniers pointages" and returns its id. */
+    private fun addRecent(name: String?, mode: CheckInMode, pendingToken: String? = null): Long {
+        val id = nextRecentId++
+        val entry = RecentCheckIn(id, name, clock(), mode, pending = pendingToken != null, token = pendingToken)
+        _state.update { it.copy(recent = (listOf(entry) + it.recent).take(RECENT_MAX)) }
+        return id
+    }
+
+    private fun removeRecent(id: Long?) {
+        if (id == null) return
+        _state.update { s -> s.copy(recent = s.recent.filterNot { it.id == id }) }
+    }
+
     // Vibration and sound always go together, so the eyes can stay on the person at the door.
     private fun signalRecorded() { haptic.success(); sounds.recorded() }
     private fun signalWarning() { haptic.warning(); sounds.warning() }
@@ -271,6 +323,9 @@ class CheckInViewModel(
     }
 
     companion object {
+        /** How many check-ins "Derniers pointages" keeps. */
+        const val RECENT_MAX = 20
+
         /** Grace period before a -12 ans add is actually sent, during which it can be undone. */
         private const val UNDO_WINDOW_MS = 4_000L
     }

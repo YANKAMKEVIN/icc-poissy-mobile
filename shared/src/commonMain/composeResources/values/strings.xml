@@ -55,6 +55,14 @@
     <string name="attendance_search_hint">Nom ou prénom… (min. 2 lettres)</string>
     <string name="attendance_search_empty">Aucun membre trouvé pour « %1$s ».</string>
     <string name="attendance_search_as_guest">Enregistrer comme invité</string>
+    <string name="attendance_recent_title">Derniers pointages</string>
+    <string name="attendance_recent_hint">Les 20 derniers pointages faits sur ce téléphone pendant la session.</string>
+    <string name="attendance_recent_empty">Aucun pointage pour l'instant.</string>
+    <string name="attendance_recent_badge">Badge scanné</string>
+    <string name="attendance_mode_qr">QR</string>
+    <string name="attendance_mode_manual">Manuel</string>
+    <string name="attendance_mode_child">Enfant</string>
+    <string name="attendance_mode_pending">En attente d'envoi</string>
     <string name="attendance_next_service">Prochain culte</string>
     <string name="attendance_scan_action">Scanner</string>
     <string name="attendance_details_action">Détails</string>
