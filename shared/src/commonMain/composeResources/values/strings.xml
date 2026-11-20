@@ -45,7 +45,7 @@
     <string name="attendance_guest">Invité</string>
     <string name="attendance_child_under_12">-12 ans</string>
     <string name="attendance_presents">PRÉSENTS</string>
-    <string name="attendance_undo_child">🧒 −12 ans ajouté</string>
+    <string name="attendance_undo_child">−12 ans ajouté</string>
     <string name="attendance_feedback_success">Présence enregistrée</string>
     <string name="attendance_feedback_already">Déjà pointé pour ce culte</string>
     <string name="attendance_feedback_queued">Hors ligne : scan mis en attente</string>

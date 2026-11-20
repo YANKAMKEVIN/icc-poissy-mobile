@@ -95,6 +95,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
 import com.kevin.icc.ui.components.AnimatedNumber
+import com.kevin.icc.ui.components.AppGlyph
+import com.kevin.icc.ui.components.AppIcon
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 
@@ -200,6 +202,7 @@ fun CheckInScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            AppIcon(AppGlyph.Child, tint = Color(0xFF4FC3F7), sizeDp = 20)
                             Text(
                                 stringResource(Res.string.attendance_undo_child),
                                 color = Color(0xFF4FC3F7),
@@ -241,9 +244,9 @@ fun CheckInScreen(
                 Modifier.fillMaxWidth().padding(16.dp).height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ActionCard("✍️", stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.MANUAL_ENTRY_CARD)) { showManual = true }
-                ActionCard("⭐", stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.GUEST_ENTRY_CARD)) { showGuest = true }
-                ActionCard("🧒", stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f).fillMaxHeight().testTag(TestTags.CHILD_ENTRY_CARD)) { viewModel.checkInChild() }
+                ActionCard(AppGlyph.Pencil, stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.MANUAL_ENTRY_CARD)) { showManual = true }
+                ActionCard(AppGlyph.Star, stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.GUEST_ENTRY_CARD)) { showGuest = true }
+                ActionCard(AppGlyph.Child, stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f).fillMaxHeight().testTag(TestTags.CHILD_ENTRY_CARD)) { viewModel.checkInChild() }
                 CountCard(state.count, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.SCAN_COUNT_BADGE)) { showRecent = true }
             }
         }
@@ -268,13 +271,13 @@ fun CheckInScreen(
 }
 
 /** Colours and symbol of each result; the symbol keeps them apart without relying on colour. */
-private class FeedbackStyle(val symbol: String, val accent: Color, val background: Color)
+private class FeedbackStyle(val symbol: AppGlyph, val accent: Color, val background: Color)
 
 private fun FeedbackKind.style(): FeedbackStyle = when (this) {
-    FeedbackKind.Success -> FeedbackStyle("✓", Color(0xFF34D399), Color(0xFF0F3D2E))
-    FeedbackKind.AlreadyPresent -> FeedbackStyle("!", Color(0xFFFFC94D), Color(0xFF3A2E0B))
-    FeedbackKind.Queued -> FeedbackStyle("⏳", Color(0xFF4FC3F7), Color(0xFF0B2A3A))
-    FeedbackKind.Error -> FeedbackStyle("✕", Color(0xFFFF6B6B), Color(0xFF3A1215))
+    FeedbackKind.Success -> FeedbackStyle(AppGlyph.Check, Color(0xFF34D399), Color(0xFF0F3D2E))
+    FeedbackKind.AlreadyPresent -> FeedbackStyle(AppGlyph.Alert, Color(0xFFFFC94D), Color(0xFF3A2E0B))
+    FeedbackKind.Queued -> FeedbackStyle(AppGlyph.Hourglass, Color(0xFF4FC3F7), Color(0xFF0B2A3A))
+    FeedbackKind.Error -> FeedbackStyle(AppGlyph.Close, Color(0xFFFF6B6B), Color(0xFF3A1215))
 }
 
 /** Large, high-contrast result of the last check-in, readable at arm's length and announced by screen readers. */
@@ -300,13 +303,7 @@ private fun FeedbackBanner(feedback: Feedback) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(style.accent), contentAlignment = Alignment.Center) {
-            Text(
-                style.symbol,
-                color = style.background,
-                fontWeight = FontWeight.Black,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.clearAndSetSemantics {}
-            )
+            AppIcon(style.symbol, tint = style.background, sizeDp = 26, modifier = Modifier.clearAndSetSemantics {})
         }
         Text(
             message,
@@ -335,7 +332,7 @@ private fun SyncStatusCard(isOffline: Boolean, pendingCount: Int, onRetry: () ->
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(if (isOffline) "📡" else "⏳", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics {})
+        AppIcon(if (isOffline) AppGlyph.Antenna else AppGlyph.Hourglass, tint = accent, sizeDp = 26, modifier = Modifier.clearAndSetSemantics {})
         Column(Modifier.weight(1f)) {
             Text(
                 when {
@@ -373,13 +370,13 @@ private fun Pill(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ActionCard(icon: String, label: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun ActionCard(icon: AppGlyph, label: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier.scaleOnClick(onClick = onClick).clip(RoundedCornerShape(16.dp)).background(bg).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
-        Text(icon, color = fg, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        AppIcon(icon, tint = fg, sizeDp = 28)
         Text(label, color = fg, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }
@@ -556,7 +553,8 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(firstVisit, { firstVisit = it })
-                    Text("⭐ Première visite")
+                    AppIcon(AppGlyph.Star, tint = IccColors.Gold, sizeDp = 18)
+                    Text("Première visite", modifier = Modifier.padding(start = 6.dp))
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

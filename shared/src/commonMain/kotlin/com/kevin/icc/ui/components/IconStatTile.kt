@@ -28,10 +28,10 @@ object StatAccents {
     val Blue = Color(0xFF2F6FED)
 }
 
-/** A stat card with a colored circular emoji icon, big value and label (admin dashboard style). */
+/** A stat card with a colored circular icon, big value and label (admin dashboard style). */
 @Composable
 fun IconStatTile(
-    emoji: String,
+    glyph: AppGlyph,
     value: String,
     label: String,
     accent: Color,
@@ -47,7 +47,7 @@ fun IconStatTile(
                 Modifier.size(44.dp).background(accent, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(emoji, style = MaterialTheme.typography.titleMedium)
+                AppIcon(glyph, tint = Color.White, sizeDp = 24)
             }
             Column {
                 val intValue = value.toIntOrNull()

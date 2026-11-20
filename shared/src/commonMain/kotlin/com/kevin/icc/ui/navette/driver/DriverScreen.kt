@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -149,7 +150,10 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFE7F4EC)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("✅ Position envoyée — navette visible par les passagers", color = Color(0xFF1E7A46), style = MaterialTheme.typography.bodyMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Check, Color(0xFF1E7A46), sizeDp = 18)
+                    Text("Position envoyée — navette visible par les passagers", color = Color(0xFF1E7A46), style = MaterialTheme.typography.bodyMedium)
+                }
                 status.etaSeconds?.let {
                     Text(stringResource(Res.string.driver_eta_label), color = Color(0xFF1E7A46), style = MaterialTheme.typography.labelMedium)
                     Text(formatEtaFr(it), color = Color(0xFF14532D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -165,7 +169,10 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
                 enabled = !state.starting,
                 colors = ButtonDefaults.buttonColors(containerColor = IccColors.Navy, contentColor = IccColors.OnNavy),
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(64.dp)
-            ) { Text("▶  Démarrer la navette", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) }
+            ) {
+                com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Play, IccColors.OnNavy, sizeDp = 20)
+                Text("Démarrer la navette", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 10.dp))
+            }
         } else {
             Button(
                 onClick = { confirmStop = true },
