@@ -100,8 +100,6 @@ import com.kevin.icc.ui.components.AppIcon
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 
-private val Dim = Color(0xFF8E8E93)
-
 @Composable
 fun CheckInScreen(
     service: Service,
@@ -134,21 +132,15 @@ fun CheckInScreen(
 
     Box(Modifier.fillMaxSize().background(IccColors.ScanBg)) {
         Column(Modifier.fillMaxSize()) {
-            // Header
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(service.name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        listOfNotNull(service.date, service.time, service.location).joinToString(" · "),
-                        color = Dim, style = MaterialTheme.typography.labelSmall
-                    )
-                }
-                Pill("✕ Quitter", onClick = onBack)
-            }
+            // Header: same place and shape as every other screen, a 48 dp cross to leave the check-in.
+            com.kevin.icc.ui.components.ScreenHeader(
+                service.name,
+                onBack = onBack,
+                subtitle = listOfNotNull(service.date, service.time, service.location).joinToString(" · "),
+                dark = true,
+                close = true,
+                modifier = Modifier.statusBarsPadding()
+            )
 
             // Scanner with corner-bracket frame
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -357,16 +349,6 @@ private fun SyncStatusCard(isOffline: Boolean, pendingCount: Int, onRetry: () ->
             }
         }
     }
-}
-
-@Composable
-private fun Pill(text: String, onClick: () -> Unit) {
-    Text(
-        text, color = Color.White, style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.scaleOnClick { onClick() }
-            .clip(RoundedCornerShape(12.dp)).background(IccColors.ScanCard)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-    )
 }
 
 @Composable

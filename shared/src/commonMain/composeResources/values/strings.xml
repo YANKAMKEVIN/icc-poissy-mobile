@@ -28,6 +28,7 @@
     <string name="action_cancel">Annuler</string>
     <string name="action_save">Enregistrer</string>
     <string name="action_back">Retour</string>
+    <string name="action_quit_check_in">Quitter le pointage</string>
     <string name="action_confirm">Confirmer</string>
     <string name="action_understood">Compris</string>
     <string name="action_logout_confirm_title">Déconnexion</string>

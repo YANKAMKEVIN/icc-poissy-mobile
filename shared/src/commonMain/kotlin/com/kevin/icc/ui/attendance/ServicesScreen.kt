@@ -35,15 +35,14 @@ import com.kevin.icc.domain.model.WeekGroup
 import com.kevin.icc.domain.model.WeekSummary
 import com.kevin.icc.ui.components.AttendanceGauge
 import com.kevin.icc.ui.components.scaleOnClick
+import com.kevin.icc.ui.components.ScreenHeader
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
@@ -196,21 +195,7 @@ fun WeekServicesScreen(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.fillMaxSize()) {
-            // New, more visible back button header
-            Row(
-                Modifier.fillMaxWidth().padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
-                }
-                Text(
-                    week.label, 
-                    style = MaterialTheme.typography.titleMedium, 
-                    fontWeight = FontWeight.Black, 
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
+            ScreenHeader(week.label, onBack = onBack)
 
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

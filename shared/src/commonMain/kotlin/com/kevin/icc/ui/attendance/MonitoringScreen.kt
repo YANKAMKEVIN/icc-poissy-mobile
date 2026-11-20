@@ -12,7 +12,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +38,7 @@ import com.kevin.icc.ui.components.ChartSeries
 import com.kevin.icc.ui.components.ErrorState
 import com.kevin.icc.ui.components.InitialsAvatar
 import com.kevin.icc.ui.components.IconStatTile
+import com.kevin.icc.ui.components.ScreenHeader
 import com.kevin.icc.ui.components.AppGlyph
 import com.kevin.icc.ui.components.shimmer
 import com.kevin.icc.ui.components.PollingEffect
@@ -77,10 +77,7 @@ fun MonitoringScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("← Cultes") }
-                Text(service.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp))
-            }
+            ScreenHeader(service.name, onBack = onBack)
             
             androidx.compose.animation.AnimatedContent(
                 targetState = state,

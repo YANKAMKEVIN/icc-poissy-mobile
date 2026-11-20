@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -29,6 +28,7 @@ import com.kevin.icc.domain.model.Monitoring
 import com.kevin.icc.ui.components.AnimatedNumber
 import com.kevin.icc.ui.components.ErrorState
 import com.kevin.icc.ui.components.PollingEffect
+import com.kevin.icc.ui.components.ScreenHeader
 import com.kevin.icc.ui.components.UiState
 import com.kevin.icc.ui.components.shimmer
 import org.koin.compose.viewmodel.koinViewModel
@@ -57,16 +57,12 @@ fun MonitoringLiveScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("← Retour", color = BlueAccent) }
-                Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFFEF4444)))
-                Text(
-                    "  Monitoring affluence",
-                    color = Color.White,
-                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            ScreenHeader(
+                "Monitoring affluence",
+                onBack = onBack,
+                dark = true,
+                leading = { Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFFEF4444))) }
+            )
 
             androidx.compose.animation.AnimatedContent(
                 targetState = state,
