@@ -36,13 +36,17 @@ fun gaugeColor(ratio: Float): Color = when {
 /**
  * Attendance gauge like the admin's: a dark count badge, a colored fill bar, and the `present/cap`
  * ratio. When capacity is unknown, only the count badge is shown.
+ * [onColored]: drawn in white, for a coloured card (the blue "PROCHAIN" culte).
  */
 @Composable
 fun AttendanceGauge(
     present: Int,
     capacity: Int?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onColored: Boolean = false
 ) {
+    val track = if (onColored) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant
+    val label = if (onColored) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     val cap = capacity?.takeIf { it > 0 }
     val ratio = if (cap != null) (present.toFloat() / cap).coerceIn(0f, 1f) else 0f
     
@@ -52,26 +56,26 @@ fun AttendanceGauge(
     )
 
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CountBadge(present)
+        CountBadge(present, onColored)
         if (cap != null) {
             // Manual continuous bar: Material3's LinearProgressIndicator draws a gap + stop dot
             // in this version, which reads as a "cut" (non-continuous) bar.
             Box(
                 Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(track)
             ) {
                 Box(
                     Modifier.fillMaxWidth(animatedRatio).fillMaxHeight()
                         .clip(RoundedCornerShape(4.dp))
-                        .background(gaugeColor(animatedRatio))
+                        .background(if (onColored) Color.White else gaugeColor(animatedRatio))
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AnimatedNumber(present, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AnimatedNumber(present, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = label)
                 Text(
                     "/$cap",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = label
                 )
             }
         }
@@ -79,18 +83,18 @@ fun AttendanceGauge(
 }
 
 @Composable
-private fun CountBadge(count: Int) {
+private fun CountBadge(count: Int, onColored: Boolean) {
     Box(
         Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.primary)
+            .background(if (onColored) Color.White else MaterialTheme.colorScheme.primary)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(
             count.toString(),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimary
+            color = if (onColored) com.kevin.icc.ui.theme.IccColors.Blue else MaterialTheme.colorScheme.onPrimary
         )
     }
 }

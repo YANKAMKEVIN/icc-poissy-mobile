@@ -1,7 +1,6 @@
 package com.kevin.icc.ui.attendance
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -295,33 +294,42 @@ private fun ServiceCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = subColor
             )
-            if (present != null && !isClosest) {
-                AttendanceGauge(present = present, capacity = service.capacity)
+            if (present != null) {
+                AttendanceGauge(present = present, capacity = service.capacity, onColored = isClosest)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val actionColor = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue
-                if (canCheckIn) ServiceAction(Icons.Outlined.QrCodeScanner, "Scan", actionColor, onCheckIn)
-                if (canMonitor) ServiceAction(Icons.Outlined.BarChart, "Détails", actionColor, onMonitor)
+            if (canCheckIn || canMonitor) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (canCheckIn) {
+                        Button(
+                            onClick = onCheckIn,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isClosest) Color.White else blue,
+                                contentColor = if (isClosest) blue else Color.White
+                            ),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text(stringResource(Res.string.attendance_scan_action), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    if (canMonitor) {
+                        val outline = if (isClosest) Color.White else blue
+                        OutlinedButton(
+                            onClick = onMonitor,
+                            border = BorderStroke(1.dp, outline),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = outline),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.BarChart, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text(stringResource(Res.string.attendance_details_action), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun ServiceAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    color: Color,
-    onClick: () -> Unit
-) {
-    Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Text(label, color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
