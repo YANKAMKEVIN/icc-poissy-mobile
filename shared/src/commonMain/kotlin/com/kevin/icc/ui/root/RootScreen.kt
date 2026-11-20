@@ -98,6 +98,7 @@ fun RootScreen(
     val pendingScans by viewModel.pendingScans.collectAsStateWithLifecycle()
     val biometricEnabled by viewModel.isBiometricEnabled.collectAsStateWithLifecycle()
     val scanSoundEnabled by viewModel.isScanSoundEnabled.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
 
     var showProfile by remember { mutableStateOf(false) }
 
@@ -108,6 +109,8 @@ fun RootScreen(
             onToggleBiometric = viewModel::toggleBiometric,
             scanSoundEnabled = scanSoundEnabled,
             onToggleScanSound = viewModel::toggleScanSound,
+            themeMode = themeMode,
+            onThemeModeChange = viewModel::setThemeMode,
             onLogout = onLogout,
             onBack = { showProfile = false }
         )

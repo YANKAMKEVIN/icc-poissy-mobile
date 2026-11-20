@@ -101,7 +101,7 @@ fun AdaptiveAlertDialog(
                     scaleY = s
                 }
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(top = 19.dp, start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -112,14 +112,14 @@ fun AdaptiveAlertDialog(
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    color = Color.Black
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     message,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
-                    color = Color.Black.copy(alpha = 0.85f)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                 )
             }
             val confirmColor = if (confirmDestructive) IosRed else IosBlue

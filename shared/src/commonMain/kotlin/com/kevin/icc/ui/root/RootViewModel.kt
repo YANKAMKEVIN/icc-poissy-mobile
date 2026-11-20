@@ -10,6 +10,7 @@ import com.kevin.icc.domain.model.ApiError
 import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.core.auth.BiometricAuthenticator
 import com.kevin.icc.core.settings.AppSettings
+import com.kevin.icc.core.settings.ThemeMode
 import io.github.aakira.napier.Napier
 import iccmobile.shared.generated.resources.Res
 import iccmobile.shared.generated.resources.biometric_title
@@ -66,6 +67,14 @@ class RootViewModel(
 
     private val _isScanSoundEnabled = MutableStateFlow(settings.isScanSoundEnabled())
     val isScanSoundEnabled: StateFlow<Boolean> = _isScanSoundEnabled.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(settings.themeMode())
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    fun setThemeMode(mode: ThemeMode) {
+        settings.setThemeMode(mode)
+        _themeMode.value = mode
+    }
 
     fun toggleScanSound(enabled: Boolean) {
         settings.setScanSoundEnabled(enabled)

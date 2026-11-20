@@ -48,6 +48,9 @@ class RootViewModelTest {
         private var sound = true
         override fun isScanSoundEnabled() = sound
         override fun setScanSoundEnabled(enabled: Boolean) { sound = enabled }
+        var storedTheme = com.kevin.icc.core.settings.ThemeMode.System
+        override fun themeMode() = storedTheme
+        override fun setThemeMode(mode: com.kevin.icc.core.settings.ThemeMode) { storedTheme = mode }
     }
 
     private class FakePersistence : SessionPersistence {

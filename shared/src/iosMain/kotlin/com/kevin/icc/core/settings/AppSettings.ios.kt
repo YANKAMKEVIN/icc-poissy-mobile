@@ -17,6 +17,12 @@ private class IosAppSettings : AppSettings {
     override fun setScanSoundEnabled(enabled: Boolean) {
         defaults.setBool(!enabled, "scan_sound_muted")
     }
+
+    override fun themeMode(): ThemeMode = ThemeMode.fromKey(defaults.stringForKey("theme_mode"))
+
+    override fun setThemeMode(mode: ThemeMode) {
+        defaults.setObject(mode.key, "theme_mode")
+    }
 }
 
 actual fun createAppSettings(): AppSettings = IosAppSettings()

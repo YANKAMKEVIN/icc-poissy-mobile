@@ -1,6 +1,7 @@
 package com.kevin.icc
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,8 +48,9 @@ fun App() {
             .build()
     }
     KoinApplication(koinConfiguration { modules(appModule) }) {
-        IccTheme {
-            val rootViewModel = koinViewModel<RootViewModel>()
+        val rootViewModel = koinViewModel<RootViewModel>()
+        val themeMode by rootViewModel.themeMode.collectAsStateWithLifecycle()
+        IccTheme(darkTheme = themeMode.isDark(isSystemInDarkTheme())) {
             val state by rootViewModel.state.collectAsStateWithLifecycle()
             val globalError by rootViewModel.globalError.collectAsStateWithLifecycle()
             

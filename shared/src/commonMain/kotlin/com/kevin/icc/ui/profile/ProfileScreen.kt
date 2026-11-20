@@ -79,6 +79,15 @@ import iccmobile.shared.generated.resources.Res
 import iccmobile.shared.generated.resources.profile_scan_sound
 import iccmobile.shared.generated.resources.profile_scan_sound_hint
 import iccmobile.shared.generated.resources.profile_section_checkin
+import iccmobile.shared.generated.resources.profile_section_appearance
+import iccmobile.shared.generated.resources.theme_dark
+import iccmobile.shared.generated.resources.theme_light
+import iccmobile.shared.generated.resources.theme_system
+import com.kevin.icc.core.settings.ThemeMode
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +98,8 @@ fun ProfileScreen(
     onToggleBiometric: (Boolean) -> Unit,
     scanSoundEnabled: Boolean,
     onToggleScanSound: (Boolean) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
     onLogout: () -> Unit,
     onBack: () -> Unit,
     viewModel: ProfileViewModel = koinViewModel()
@@ -346,6 +357,24 @@ fun ProfileScreen(
                             thumbContent = null,
                             colors = iosSwitchColors()
                         )
+                    }
+                }
+
+                // APPARENCE
+                SectionHeader(stringResource(Res.string.profile_section_appearance))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    val modes = listOf(
+                        ThemeMode.Light to Res.string.theme_light,
+                        ThemeMode.Dark to Res.string.theme_dark,
+                        ThemeMode.System to Res.string.theme_system
+                    )
+                    modes.forEachIndexed { index, (mode, label) ->
+                        SegmentedButton(
+                            selected = themeMode == mode,
+                            onClick = { onThemeModeChange(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text(stringResource(label)) }
                     }
                 }
 

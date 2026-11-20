@@ -20,6 +20,12 @@ private class AndroidAppSettings : AppSettings {
     override fun setScanSoundEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("scan_sound_enabled", enabled).apply()
     }
+
+    override fun themeMode(): ThemeMode = ThemeMode.fromKey(prefs.getString("theme_mode", null))
+
+    override fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString("theme_mode", mode.key).apply()
+    }
 }
 
 actual fun createAppSettings(): AppSettings = AndroidAppSettings()
