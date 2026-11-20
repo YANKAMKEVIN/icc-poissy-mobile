@@ -64,6 +64,14 @@ class RootViewModel(
         _isBiometricEnabled.value = enabled
     }
 
+    private val _isScanSoundEnabled = MutableStateFlow(settings.isScanSoundEnabled())
+    val isScanSoundEnabled: StateFlow<Boolean> = _isScanSoundEnabled.asStateFlow()
+
+    fun toggleScanSound(enabled: Boolean) {
+        settings.setScanSoundEnabled(enabled)
+        _isScanSoundEnabled.value = enabled
+    }
+
     init {
         observeSessionExpiry()
         observeGlobalErrors()

@@ -3,6 +3,7 @@ package com.kevin.icc.ui.attendance
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kevin.icc.core.platform.HapticFeedback
+import com.kevin.icc.core.platform.ScanSounds
 import com.kevin.icc.data.api.userMessage
 import com.kevin.icc.data.offline.ScanOutcome
 import com.kevin.icc.data.offline.ScanQueue
@@ -50,7 +51,8 @@ class CheckInViewModel(
     private val serviceId: Int,
     private val attendance: AttendanceRepository,
     private val scanQueue: ScanQueue,
-    private val haptic: HapticFeedback
+    private val haptic: HapticFeedback,
+    private val sounds: ScanSounds = ScanSounds.Silent
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CheckInUiState(serviceId))
@@ -120,7 +122,7 @@ class CheckInViewModel(
                         }
                         // Offline: kept for replay, not counted yet. Say so instead of "Présence enregistrée".
                         ScanOutcome.Queued -> {
-                            haptic.warning()
+                            signalWarning()
                             show(null, FeedbackKind.Queued)
                         }
                     }
@@ -128,10 +130,10 @@ class CheckInViewModel(
                 .onFailure { e ->
                     val error = (e as? IccApiException)?.error
                     if (error?.kind == com.kevin.icc.domain.model.ApiError.Kind.Conflict) {
-                        haptic.warning()
+                        signalWarning()
                         show(error.userMessage(), FeedbackKind.AlreadyPresent)
                     } else {
-                        haptic.error()
+                        signalRefused()
                         show(error?.userMessage() ?: "Scan refusé", FeedbackKind.Error)
                     }
                 }
@@ -236,7 +238,7 @@ class CheckInViewModel(
                 _state.update { it.copy(query = "", results = emptyList()) }
                 refreshCount()
             } catch (e: IccApiException) {
-                haptic.error()
+                signalRefused()
                 show(e.error.userMessage(), FeedbackKind.Error)
             }
         }
@@ -246,13 +248,18 @@ class CheckInViewModel(
     private fun showResult(result: ScanResult, fallbackName: String?) {
         val name = result.user ?: fallbackName
         if (result.alreadyPresent) {
-            haptic.warning()
+            signalWarning()
             show(name?.let { "$it déjà présent" }, FeedbackKind.AlreadyPresent)
         } else {
-            haptic.success()
+            signalRecorded()
             show(name?.let { "$it enregistré" } ?: "Présence enregistrée", FeedbackKind.Success)
         }
     }
+
+    // Vibration and sound always go together, so the eyes can stay on the person at the door.
+    private fun signalRecorded() { haptic.success(); sounds.recorded() }
+    private fun signalWarning() { haptic.warning(); sounds.warning() }
+    private fun signalRefused() { haptic.error(); sounds.refused() }
 
     private fun show(message: String?, kind: FeedbackKind) {
         feedbackJob?.cancel()

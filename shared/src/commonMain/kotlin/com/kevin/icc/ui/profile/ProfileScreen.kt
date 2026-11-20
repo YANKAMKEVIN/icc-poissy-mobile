@@ -74,6 +74,12 @@ import com.kevin.icc.ui.components.AdaptiveTextField
 import com.kevin.icc.ui.components.Avatar
 import com.kevin.icc.ui.theme.IccColors
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import iccmobile.shared.generated.resources.Res
+import iccmobile.shared.generated.resources.profile_scan_sound
+import iccmobile.shared.generated.resources.profile_scan_sound_hint
+import iccmobile.shared.generated.resources.profile_section_checkin
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +87,8 @@ fun ProfileScreen(
     session: AuthSession,
     biometricEnabled: Boolean,
     onToggleBiometric: (Boolean) -> Unit,
+    scanSoundEnabled: Boolean,
+    onToggleScanSound: (Boolean) -> Unit,
     onLogout: () -> Unit,
     onBack: () -> Unit,
     viewModel: ProfileViewModel = koinViewModel()
@@ -310,14 +318,33 @@ fun ProfileScreen(
                             checked = biometricEnabled,
                             onCheckedChange = onToggleBiometric,
                             thumbContent = null,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFF34C759), // iOS system green
-                                checkedBorderColor = Color.Transparent,
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = Color(0xFFB9BEC7),
-                                uncheckedBorderColor = Color.Transparent
+                            colors = iosSwitchColors()
+                        )
+                    }
+                }
+
+                // POINTAGE
+                SectionHeader(stringResource(Res.string.profile_section_checkin))
+                InfoCard {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(Res.string.profile_scan_sound), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(Res.string.profile_scan_sound_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        Switch(
+                            checked = scanSoundEnabled,
+                            onCheckedChange = onToggleScanSound,
+                            thumbContent = null,
+                            colors = iosSwitchColors()
                         )
                     }
                 }
@@ -332,6 +359,17 @@ fun ProfileScreen(
         }
     }
 }
+
+/** iOS-style switch: system green when on, light grey when off, no thumb icon. */
+@Composable
+private fun iosSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = Color.White,
+    checkedTrackColor = Color(0xFF34C759), // iOS system green
+    checkedBorderColor = Color.Transparent,
+    uncheckedThumbColor = Color.White,
+    uncheckedTrackColor = Color(0xFFB9BEC7),
+    uncheckedBorderColor = Color.Transparent
+)
 
 @Composable
 private fun AvatarActionRow(

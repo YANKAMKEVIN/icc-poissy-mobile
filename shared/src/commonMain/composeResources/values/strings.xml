@@ -64,4 +64,9 @@
     <string name="biometric_title">Authentification requise</string>
     <string name="biometric_subtitle">Veuillez vous authentifier pour accéder à l''application.</string>
     <string name="settings_biometric_enable">Activer la biométrie</string>
+
+    <!-- Profile -->
+    <string name="profile_section_checkin">Pointage</string>
+    <string name="profile_scan_sound">Son au pointage</string>
+    <string name="profile_scan_sound_hint">Un bip différent pour enregistré, déjà présent et refusé</string>
 </resources>

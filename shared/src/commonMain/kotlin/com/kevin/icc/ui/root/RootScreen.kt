@@ -97,6 +97,7 @@ fun RootScreen(
     var immersive by remember { mutableStateOf(false) }
     val pendingScans by viewModel.pendingScans.collectAsStateWithLifecycle()
     val biometricEnabled by viewModel.isBiometricEnabled.collectAsStateWithLifecycle()
+    val scanSoundEnabled by viewModel.isScanSoundEnabled.collectAsStateWithLifecycle()
 
     var showProfile by remember { mutableStateOf(false) }
 
@@ -105,6 +106,8 @@ fun RootScreen(
             session = session,
             biometricEnabled = biometricEnabled,
             onToggleBiometric = viewModel::toggleBiometric,
+            scanSoundEnabled = scanSoundEnabled,
+            onToggleScanSound = viewModel::toggleScanSound,
             onLogout = onLogout,
             onBack = { showProfile = false }
         )

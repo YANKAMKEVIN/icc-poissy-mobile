@@ -120,6 +120,8 @@ fun CheckInScreen(
     }
 
     com.kevin.icc.ui.components.PollingEffect(viewModel::startPolling, viewModel::stopPolling)
+    // The phone stays ready between two arrivals instead of going to sleep at the door.
+    com.kevin.icc.core.platform.KeepScreenOn()
 
     Box(Modifier.fillMaxSize().background(IccColors.ScanBg)) {
         Column(Modifier.fillMaxSize()) {
