@@ -3,6 +3,16 @@ package com.kevin.icc
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +49,33 @@ import org.koin.compose.KoinApplication
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.dsl.koinConfiguration
 
+/**
+ * Offline notice, in the style of the scanner's status card (dark amber, icon, 14 sp): being
+ * offline does not stop check-ins, so red stays for real errors.
+ */
+@Composable
+private fun OfflineBanner() {
+    val accent = Color(0xFFFFC94D)
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFF3A2E0B))
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .testTag(TestTags.OFFLINE_BANNER),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+        Text(
+            stringResource(Res.string.state_offline_mode),
+            color = accent,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
 @Composable
 fun App() {
     // Coil image loader with the Ktor network fetcher (required for network images on iOS/K-N).
@@ -55,6 +92,7 @@ fun App() {
             val globalError by rootViewModel.globalError.collectAsStateWithLifecycle()
             
             val isConnected by rootViewModel.isConnected.collectAsStateWithLifecycle()
+            val scannerOpen by rootViewModel.scannerOpen.collectAsStateWithLifecycle()
             
             val snackbarHostState = remember { SnackbarHostState() }
 
@@ -72,20 +110,8 @@ fun App() {
                 // so we must NOT re-apply the Scaffold padding here — that would double the insets
                 // and make the top/bottom bars too tall.
                 Column(Modifier.fillMaxSize()) {
-                    if (!isConnected) {
-                        Box(
-                            Modifier.fillMaxWidth().background(Color.Red.copy(alpha = 0.8f))
-                                .statusBarsPadding().padding(4.dp).testTag(TestTags.OFFLINE_BANNER),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                stringResource(Res.string.state_offline_mode),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
+                    // The scanner shows its own "Hors ligne · N scans en attente" card: one message is enough.
+                    if (!isConnected && !scannerOpen) OfflineBanner()
                     
                     Box(Modifier.weight(1f)) {
                         when (val s = state) {

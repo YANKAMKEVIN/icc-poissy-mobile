@@ -227,7 +227,10 @@ fun RootScreen(
                         AppTab.AdminShuttles -> AdminShuttlesScreen()
                         AppTab.Attendance -> AttendanceFlow(
                             capabilities = session.capabilities,
-                            onImmersiveChange = { immersive = it }
+                            onImmersiveChange = {
+                                immersive = it
+                                viewModel.setScannerOpen(it)
+                            }
                         )
                         AppTab.Stats -> StatsFlow()
                     }

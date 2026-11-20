@@ -57,6 +57,14 @@ class RootViewModel(
         }
     }
 
+    private val _scannerOpen = MutableStateFlow(false)
+    /** The check-in scanner is on screen: it shows its own offline card, so the global banner hides. */
+    val scannerOpen: StateFlow<Boolean> = _scannerOpen.asStateFlow()
+
+    fun setScannerOpen(open: Boolean) {
+        _scannerOpen.value = open
+    }
+
     /** Queued scans are being sent right now. */
     val syncing: StateFlow<Boolean> = scanQueue.replaying
     /** "HH:mm" of the last attempt to send the queued scans. */
