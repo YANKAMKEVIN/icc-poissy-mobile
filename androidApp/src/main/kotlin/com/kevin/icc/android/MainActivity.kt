@@ -25,6 +25,8 @@ class MainActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Leave the launch theme (logo on the login background) for the regular one.
+        setTheme(R.style.Theme_IccMobile)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AndroidContextProvider.initialize(this)
