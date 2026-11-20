@@ -13,11 +13,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /** App-wide line-icon set, drawn to a coherent outline style (replaces emojis). */
-enum class AppGlyph { Bus, Steering, Radar, People, BarChart, Train, Church, Pause, Fingerprint }
+enum class AppGlyph { Bus, Steering, Radar, People, BarChart, Train, Church, Pause, Fingerprint, Sync }
 
 @Composable
 fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, sizeDp: Int = 24) {
@@ -95,6 +96,23 @@ fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, sizeDp:
             AppGlyph.Pause -> {
                 rrect(0.33f, 0.24f, 0.12f, 0.52f, 0.06f, fill = true)
                 rrect(0.55f, 0.24f, 0.12f, 0.52f, 0.06f, fill = true)
+            }
+            AppGlyph.Sync -> {
+                // Two arcs chasing each other clockwise, each ending in an arrow head.
+                arc(0.2f, 0.2f, 0.6f, 0.6f, 200f, 140f)
+                arc(0.2f, 0.2f, 0.6f, 0.6f, 20f, 140f)
+                for (endDeg in listOf(340f, 160f)) {
+                    val a = endDeg * PI.toFloat() / 180f
+                    val tx = 0.5f + 0.3f * cos(a)
+                    val ty = 0.5f + 0.3f * sin(a)
+                    val dx = -sin(a)   // clockwise tangent at the arc's end
+                    val dy = cos(a)
+                    for (wing in listOf(-0.6f, 0.6f)) {
+                        val wx = dx * cos(wing) - dy * sin(wing)
+                        val wy = dx * sin(wing) + dy * cos(wing)
+                        line(tx, ty, tx - 0.16f * wx, ty - 0.16f * wy)
+                    }
+                }
             }
             AppGlyph.Fingerprint -> {
                 arc(0.35f, 0.35f, 0.3f, 0.3f, 180f, 180f)

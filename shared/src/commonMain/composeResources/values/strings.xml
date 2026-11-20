@@ -49,6 +49,16 @@
         <item quantity="one">%1$d scan en attente</item>
         <item quantity="other">%1$d scans en attente</item>
     </plurals>
+    <plurals name="sync_sheet_title">
+        <item quantity="one">%1$d scan en attente d'envoi</item>
+        <item quantity="other">%1$d scans en attente d'envoi</item>
+    </plurals>
+    <string name="sync_sheet_explanation">Ces scans sont gardés sur le téléphone : rien n'est perdu. Ils partent tout seuls dès que le réseau revient.</string>
+    <string name="sync_sheet_last_attempt">Dernier essai d'envoi à %1$s</string>
+    <string name="sync_sheet_no_attempt">Pas encore d'essai d'envoi.</string>
+    <string name="sync_sheet_offline">Pas de réseau pour l'instant : l'envoi échouera tant que le téléphone est hors ligne.</string>
+    <string name="sync_sheet_send_now">Envoyer maintenant</string>
+    <string name="sync_sheet_sending">Envoi en cours…</string>
     <string name="attendance_offline">Hors ligne</string>
     <string name="attendance_offline_hint">Les scans sont gardés sur le téléphone et envoyés au retour du réseau.</string>
     <string name="attendance_pending_hint">Pas encore envoyés au serveur.</string>

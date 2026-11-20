@@ -78,6 +78,18 @@ import iccmobile.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import org.jetbrains.compose.resources.pluralStringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,6 +108,12 @@ fun RootScreen(
     // Check-in is a full-screen (scan) experience: hide the app bar + tab bar while it's open.
     var immersive by remember { mutableStateOf(false) }
     val pendingScans by viewModel.pendingScans.collectAsStateWithLifecycle()
+    val syncing by viewModel.syncing.collectAsStateWithLifecycle()
+    val lastSyncAttempt by viewModel.lastSyncAttempt.collectAsStateWithLifecycle()
+    val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
+    var showSync by remember { mutableStateOf(false) }
+    // Nothing left to send: the sheet has no reason to stay open.
+    LaunchedEffect(pendingScans) { if (pendingScans == 0) showSync = false }
     val biometricEnabled by viewModel.isBiometricEnabled.collectAsStateWithLifecycle()
     val scanSoundEnabled by viewModel.isScanSoundEnabled.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -123,6 +141,17 @@ fun RootScreen(
         selected = tabs.first()
     }
 
+    if (showSync) {
+        PendingScansSheet(
+            count = pendingScans,
+            syncing = syncing,
+            lastAttempt = lastSyncAttempt,
+            isConnected = isConnected,
+            onSendNow = viewModel::sendPendingScans,
+            onDismiss = { showSync = false }
+        )
+    }
+
     Scaffold(
         topBar = {
             if (!immersive) {
@@ -140,12 +169,12 @@ fun RootScreen(
                                         .padding(start = 12.dp)
                                         .clip(CircleShape)
                                         .background(IccColors.Gold.copy(alpha = 0.15f))
-                                        .clickable { /* pending scans replay automatically */ }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        .clickable { showSync = true }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
                                         .testTag(TestTags.SYNC_BADGE),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("⟳", color = IccColors.Gold)
+                                    SyncIcon(spinning = syncing, sizeDp = 16)
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         pendingScans.toString(),
@@ -211,6 +240,80 @@ fun RootScreen(
                     selected = selected,
                     onSelect = { selected = it },
                     modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+        }
+    }
+}
+
+/** Gold sync arrows, turning while queued scans are being sent. */
+@Composable
+private fun SyncIcon(spinning: Boolean, sizeDp: Int) {
+    val turn = rememberInfiniteTransition(label = "sync")
+    val angle by turn.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
+        label = "syncAngle"
+    )
+    AppIcon(
+        AppGlyph.Sync,
+        tint = IccColors.Gold,
+        sizeDp = sizeDp,
+        modifier = Modifier.graphicsLayer { rotationZ = if (spinning) angle else 0f }
+    )
+}
+
+/**
+ * What the gold badge means: scans kept on the phone, sent automatically when the network
+ * comes back; when the last try was; and a way to send them right now.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PendingScansSheet(
+    count: Int,
+    syncing: Boolean,
+    lastAttempt: String?,
+    isConnected: Boolean,
+    onSendNow: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SyncIcon(spinning = syncing, sizeDp = 24)
+                Text(
+                    pluralStringResource(Res.plurals.sync_sheet_title, count, count),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(stringResource(Res.string.sync_sheet_explanation), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                lastAttempt?.let { stringResource(Res.string.sync_sheet_last_attempt, it) }
+                    ?: stringResource(Res.string.sync_sheet_no_attempt),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!isConnected) {
+                Text(
+                    stringResource(Res.string.sync_sheet_offline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Button(
+                onClick = onSendNow,
+                enabled = !syncing,
+                colors = ButtonDefaults.buttonColors(containerColor = IccColors.Blue),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(52.dp)
+            ) {
+                Text(
+                    stringResource(if (syncing) Res.string.sync_sheet_sending else Res.string.sync_sheet_send_now),
+                    fontWeight = FontWeight.Bold
                 )
             }
         }

@@ -57,6 +57,16 @@ class RootViewModel(
         }
     }
 
+    /** Queued scans are being sent right now. */
+    val syncing: StateFlow<Boolean> = scanQueue.replaying
+    /** "HH:mm" of the last attempt to send the queued scans. */
+    val lastSyncAttempt: StateFlow<String?> = scanQueue.lastAttempt
+
+    /** "Envoyer maintenant": send the queued scans without waiting for the automatic replay. */
+    fun sendPendingScans() {
+        viewModelScope.launch { scanQueue.replay() }
+    }
+
     private val _isBiometricEnabled = MutableStateFlow(settings.isBiometricEnabled())
     val isBiometricEnabled: StateFlow<Boolean> = _isBiometricEnabled.asStateFlow()
 
