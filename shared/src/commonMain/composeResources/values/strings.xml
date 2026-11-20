@@ -78,6 +78,14 @@
     <string name="attendance_details_action">Détails</string>
     <string name="attendance_search_error">Recherche impossible. Vérifiez votre connexion et réessayez.</string>
 
+    <!-- Driver -->
+    <string name="driver_eta_label">Arrivée estimée</string>
+    <string name="driver_stop_service">Terminer le service</string>
+    <string name="driver_stop_confirm_title">Terminer le service ?</string>
+    <string name="driver_stop_confirm_message">La navette disparaîtra de l'écran des passagers.</string>
+    <string name="driver_stop_confirm">Terminer</string>
+    <string name="driver_stop_keep">Continuer</string>
+
     <!-- Biometric -->
     <string name="biometric_title">Authentification requise</string>
     <string name="biometric_subtitle">Veuillez vous authentifier pour accéder à l''application.</string>

@@ -34,6 +34,19 @@ import com.kevin.icc.ui.components.SelectedStyle
 import com.kevin.icc.core.platform.isIOS
 import com.kevin.icc.ui.theme.IccColors
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.kevin.icc.core.util.formatDistanceFr
+import com.kevin.icc.core.util.formatEtaFr
+import com.kevin.icc.ui.components.AdaptiveAlertDialog
+import iccmobile.shared.generated.resources.Res
+import iccmobile.shared.generated.resources.driver_eta_label
+import iccmobile.shared.generated.resources.driver_stop_confirm
+import iccmobile.shared.generated.resources.driver_stop_confirm_message
+import iccmobile.shared.generated.resources.driver_stop_confirm_title
+import iccmobile.shared.generated.resources.driver_stop_keep
+import iccmobile.shared.generated.resources.driver_stop_service
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
@@ -46,6 +59,20 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
     // Prevent the screen from sleeping while driving
     if (state.active) {
         KeepScreenOn()
+    }
+
+    // Ending the service hides the shuttle from passengers: ask first, a tap while driving is easy.
+    var confirmStop by remember { mutableStateOf(false) }
+    if (confirmStop) {
+        AdaptiveAlertDialog(
+            title = stringResource(Res.string.driver_stop_confirm_title),
+            message = stringResource(Res.string.driver_stop_confirm_message),
+            confirmText = stringResource(Res.string.driver_stop_confirm),
+            dismissText = stringResource(Res.string.driver_stop_keep),
+            confirmDestructive = true,
+            onConfirm = { confirmStop = false; haptic.warning(); viewModel.stopService() },
+            onDismiss = { confirmStop = false }
+        )
     }
 
     Column(
@@ -124,10 +151,10 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
             ) {
                 Text("✅ Position envoyée — navette visible par les passagers", color = Color(0xFF1E7A46), style = MaterialTheme.typography.bodyMedium)
                 status.etaSeconds?.let {
-                    Text("ETA — DESTINATION ACTUELLE", color = Color(0xFF1E7A46), style = MaterialTheme.typography.labelMedium)
-                    Text("${it / 60} min", color = Color(0xFF14532D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(Res.string.driver_eta_label), color = Color(0xFF1E7A46), style = MaterialTheme.typography.labelMedium)
+                    Text(formatEtaFr(it), color = Color(0xFF14532D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 }
-                status.distanceMeters?.let { Text("${it / 1000.0} km", color = Color(0xFF14532D)) }
+                status.distanceMeters?.let { Text(formatDistanceFr(it), color = Color(0xFF14532D)) }
             }
         }
 
@@ -137,14 +164,14 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
                 onClick = { haptic.success(); viewModel.startService() },
                 enabled = !state.starting,
                 colors = ButtonDefaults.buttonColors(containerColor = IccColors.Navy, contentColor = IccColors.OnNavy),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-            ) { Text("▶  Démarrer la navette", fontWeight = FontWeight.Bold) }
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(64.dp)
+            ) { Text("▶  Démarrer la navette", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) }
         } else {
             Button(
-                onClick = { haptic.warning(); viewModel.stopService() },
+                onClick = { confirmStop = true },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E)),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-            ) { Text("Terminer le service", fontWeight = FontWeight.Bold) }
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(64.dp)
+            ) { Text(stringResource(Res.string.driver_stop_service), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) }
         }
     }
 }
