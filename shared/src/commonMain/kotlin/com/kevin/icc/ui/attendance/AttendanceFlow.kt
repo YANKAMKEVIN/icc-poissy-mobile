@@ -38,8 +38,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 private sealed interface AttendanceStep {
     data object WeekPicker : AttendanceStep
     data class WeekServices(val week: WeekGroup) : AttendanceStep
-    data class CheckIn(val service: Service) : AttendanceStep
-    data class Monitor(val service: Service) : AttendanceStep
+    /** [fromPicker]: opened from the "Prochain culte" card, so back returns to the week list. */
+    data class CheckIn(val service: Service, val fromPicker: Boolean = false) : AttendanceStep
+    data class Monitor(val service: Service, val fromPicker: Boolean = false) : AttendanceStep
 }
 
 /** Navigation depth, to pick the push (forward) vs pop (back) transition direction. */
@@ -65,11 +66,16 @@ fun AttendanceFlow(
     LaunchedEffect(immersive) { onImmersiveChange(immersive) }
     DisposableEffect(Unit) { onDispose { onImmersiveChange(false) } }
 
+    // Where back leads from a culte: the week list when opened from the "Prochain culte" card,
+    // otherwise the cultes of its week.
+    fun backFrom(service: Service, fromPicker: Boolean): AttendanceStep =
+        if (fromPicker) AttendanceStep.WeekPicker else AttendanceStep.WeekServices(weekOf(state, service))
+
     // System back navigates within the flow instead of leaving the app.
     PlatformBackHandler(enabled = step !is AttendanceStep.WeekPicker) {
         step = when (val s = step) {
-            is AttendanceStep.CheckIn -> AttendanceStep.WeekServices(weekOf(state, s.service))
-            is AttendanceStep.Monitor -> AttendanceStep.WeekServices(weekOf(state, s.service))
+            is AttendanceStep.CheckIn -> backFrom(s.service, s.fromPicker)
+            is AttendanceStep.Monitor -> backFrom(s.service, s.fromPicker)
             is AttendanceStep.WeekServices -> AttendanceStep.WeekPicker
             AttendanceStep.WeekPicker -> AttendanceStep.WeekPicker
         }
@@ -86,6 +92,11 @@ fun AttendanceFlow(
                 is UiState.Error -> ErrorState(s.message, onRetry = viewModel::load)
                 is UiState.Content -> WeekPickerScreen(
                     weeks = groupServicesByWeek(s.data.services),
+                    nextService = s.data.services.firstOrNull { it.id == s.data.closestId },
+                    canCheckIn = capabilities.scan,
+                    canMonitor = capabilities.affluenceView,
+                    onCheckIn = { step = AttendanceStep.CheckIn(it, fromPicker = true) },
+                    onMonitor = { step = AttendanceStep.Monitor(it, fromPicker = true) },
                     onWeekSelected = { step = AttendanceStep.WeekServices(it) }
                 )
             }
@@ -100,11 +111,11 @@ fun AttendanceFlow(
             )
             is AttendanceStep.CheckIn -> CheckInScreen(
                 service = current.service,
-                onBack = { step = AttendanceStep.WeekServices(weekOf(state, current.service)) }
+                onBack = { step = backFrom(current.service, current.fromPicker) }
             )
             is AttendanceStep.Monitor -> MonitoringScreen(
                 service = current.service,
-                onBack = { step = AttendanceStep.WeekServices(weekOf(state, current.service)) }
+                onBack = { step = backFrom(current.service, current.fromPicker) }
             )
         }
     }

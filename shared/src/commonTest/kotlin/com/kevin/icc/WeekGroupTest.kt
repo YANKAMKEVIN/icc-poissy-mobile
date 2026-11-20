@@ -2,6 +2,7 @@ package com.kevin.icc
 
 import com.kevin.icc.domain.model.Service
 import com.kevin.icc.domain.model.groupServicesByWeek
+import com.kevin.icc.domain.model.serviceMomentLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -36,4 +37,23 @@ class WeekGroupTest {
         assertEquals(1, weeks.size)
         assertEquals(2, weeks.first().services.first().id)
     }
+
+    @Test
+    fun serviceMomentReadsLikeSpokenFrench() {
+        assertEquals(
+            "Dimanche 19 juil. · 9 h 30",
+            serviceMomentLabel(Service(id = 1, name = "1er culte", date = "2026-07-19", time = "09:30"))
+        )
+        assertEquals(
+            "Vendredi 17 juil. · 20 h",
+            serviceMomentLabel(Service(id = 2, name = "Soirée", date = "2026-07-17", time = "20:00"))
+        )
+        assertEquals("Dimanche 19 juil.", serviceMomentLabel(Service(id = 3, name = "Culte", date = "2026-07-19")))
+    }
+
+    @Test
+    fun serviceMomentKeepsUnparseableValues() {
+        assertEquals("bientôt · le soir", serviceMomentLabel(Service(id = 1, name = "Culte", date = "bientôt", time = "le soir")))
+    }
 }
+

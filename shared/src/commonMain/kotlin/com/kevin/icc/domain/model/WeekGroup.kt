@@ -51,3 +51,26 @@ private fun weekLabel(monday: LocalDate): String {
         "Semaine du ${monday.dayOfMonth} $startMonth au ${sunday.dayOfMonth} $endMonth ${sunday.year}"
     }
 }
+
+private val frenchDays = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+
+/**
+ * When a culte happens, as said aloud: "Dimanche 19 juil. · 9 h 30" (or "· 10 h" on the hour).
+ * Falls back to the raw date / time when they cannot be parsed.
+ */
+fun serviceMomentLabel(service: Service): String {
+    val day = runCatching { LocalDate.parse(service.date) }.getOrNull()?.let { date ->
+        val name = frenchDays[date.dayOfWeek.isoDayNumber - 1].replaceFirstChar { it.uppercase() }
+        "$name ${date.dayOfMonth} ${frenchMonthsShort[date.monthNumber - 1]}"
+    } ?: service.date
+    val time = service.time?.let(::frenchTime)
+    return listOfNotNull(day, time).joinToString(" · ")
+}
+
+/** "09:30" → "9 h 30", "10:00" → "10 h"; anything else is returned as is. */
+fun frenchTime(time: String): String {
+    val parts = time.split(":")
+    val hour = parts.getOrNull(0)?.toIntOrNull() ?: return time
+    val minute = parts.getOrNull(1)?.toIntOrNull() ?: return time
+    return if (minute == 0) "$hour h" else "$hour h ${minute.toString().padStart(2, '0')}"
+}

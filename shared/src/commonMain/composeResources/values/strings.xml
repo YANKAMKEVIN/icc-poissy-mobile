@@ -55,6 +55,9 @@
     <string name="attendance_search_hint">Nom ou prénom… (min. 2 lettres)</string>
     <string name="attendance_search_empty">Aucun membre trouvé pour « %1$s ».</string>
     <string name="attendance_search_as_guest">Enregistrer comme invité</string>
+    <string name="attendance_next_service">Prochain culte</string>
+    <string name="attendance_scan_action">Scanner</string>
+    <string name="attendance_details_action">Détails</string>
     <string name="attendance_search_error">Recherche impossible. Vérifiez votre connexion et réessayez.</string>
 
     <!-- Biometric -->
