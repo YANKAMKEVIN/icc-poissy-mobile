@@ -54,6 +54,8 @@ import iccmobile.shared.generated.resources.attendance_details_action
 import iccmobile.shared.generated.resources.attendance_next_service
 import iccmobile.shared.generated.resources.attendance_scan_action
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import iccmobile.shared.generated.resources.attendance_week_services
 
 /** Step 1: pick a week. The culte closest to now sits on top, one tap away from its scanner. */
 @Composable
@@ -89,7 +91,7 @@ fun WeekPickerScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(week.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "${week.services.size} culte(s)",
+                        pluralStringResource(Res.plurals.attendance_week_services, week.services.size, week.services.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

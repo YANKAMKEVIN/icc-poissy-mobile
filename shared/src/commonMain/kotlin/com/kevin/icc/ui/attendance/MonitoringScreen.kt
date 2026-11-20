@@ -39,6 +39,9 @@ import com.kevin.icc.ui.components.ErrorState
 import com.kevin.icc.ui.components.InitialsAvatar
 import com.kevin.icc.ui.components.IconStatTile
 import com.kevin.icc.ui.components.ScreenHeader
+import iccmobile.shared.generated.resources.Res
+import iccmobile.shared.generated.resources.monitoring_first_visits
+import org.jetbrains.compose.resources.stringResource
 import com.kevin.icc.ui.components.AppGlyph
 import com.kevin.icc.ui.components.shimmer
 import com.kevin.icc.ui.components.PollingEffect
@@ -145,7 +148,7 @@ private fun Dashboard(m: Monitoring, timeline: TimelineState) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconStatTile(AppGlyph.Bolt, m.recent.toString(), "Récents (10 min)", StatAccents.Green, Modifier.weight(1f).height(TILE_HEIGHT))
-                IconStatTile(AppGlyph.Star, m.firstVisit.toString(), "1res visites", StatAccents.Violet, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile(AppGlyph.Star, m.firstVisit.toString(), stringResource(Res.string.monitoring_first_visits), StatAccents.Violet, Modifier.weight(1f).height(TILE_HEIGHT))
             }
         }
         if (m.recentScans.isNotEmpty()) {
