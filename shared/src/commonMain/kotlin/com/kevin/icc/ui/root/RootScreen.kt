@@ -66,6 +66,7 @@ import com.kevin.icc.ui.attendance.StatsFlow
 import com.kevin.icc.ui.components.AppGlyph
 import com.kevin.icc.ui.components.AppIcon
 import com.kevin.icc.ui.components.Avatar
+import com.kevin.icc.ui.components.pushTransform
 import com.kevin.icc.ui.profile.ProfileScreen
 import com.kevin.icc.ui.navette.admin.AdminShuttlesScreen
 import com.kevin.icc.ui.navette.driver.DriverScreen
@@ -78,6 +79,18 @@ import iccmobile.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import org.jetbrains.compose.resources.pluralStringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,115 +109,222 @@ fun RootScreen(
     // Check-in is a full-screen (scan) experience: hide the app bar + tab bar while it's open.
     var immersive by remember { mutableStateOf(false) }
     val pendingScans by viewModel.pendingScans.collectAsStateWithLifecycle()
+    val syncing by viewModel.syncing.collectAsStateWithLifecycle()
+    val lastSyncAttempt by viewModel.lastSyncAttempt.collectAsStateWithLifecycle()
+    val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
+    var showSync by remember { mutableStateOf(false) }
+    // Nothing left to send: the sheet has no reason to stay open.
+    LaunchedEffect(pendingScans) { if (pendingScans == 0) showSync = false }
     val biometricEnabled by viewModel.isBiometricEnabled.collectAsStateWithLifecycle()
+    val scanSoundEnabled by viewModel.isScanSoundEnabled.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
 
     var showProfile by remember { mutableStateOf(false) }
 
-    if (showProfile) {
-        ProfileScreen(
-            session = session,
-            biometricEnabled = biometricEnabled,
-            onToggleBiometric = viewModel::toggleBiometric,
-            onLogout = onLogout,
-            onBack = { showProfile = false }
-        )
-        return
-    }
+    // The profile slides in and out like the Affluence steps, instead of replacing the screen at once.
+    AnimatedContent(
+        targetState = showProfile,
+        transitionSpec = { pushTransform(forward = targetState) },
+        label = "profile"
+    ) { profileOpen ->
+        if (profileOpen) {
+            ProfileScreen(
+                session = session,
+                biometricEnabled = biometricEnabled,
+                onToggleBiometric = viewModel::toggleBiometric,
+                scanSoundEnabled = scanSoundEnabled,
+                onToggleScanSound = viewModel::toggleScanSound,
+                themeMode = themeMode,
+                onThemeModeChange = viewModel::setThemeMode,
+                onLogout = onLogout,
+                onBack = { showProfile = false }
+            )
+            return@AnimatedContent
+        }
 
-    // From a secondary tab, system back returns to the first tab rather than leaving the app.
-    // (Deeper flows like the check-in scan register their own BackHandler and take precedence.)
-    PlatformBackHandler(enabled = !immersive && tabs.size > 1 && selected != tabs.first()) {
-        selected = tabs.first()
-    }
+        // From a secondary tab, system back returns to the first tab rather than leaving the app.
+        // (Deeper flows like the check-in scan register their own BackHandler and take precedence.)
+        PlatformBackHandler(enabled = !immersive && tabs.size > 1 && selected != tabs.first()) {
+            selected = tabs.first()
+        }
 
-    Scaffold(
-        topBar = {
-            if (!immersive) {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(titleResFor(selected)), fontWeight = FontWeight.Black)
-                            AnimatedVisibility(
-                                visible = pendingScans > 0,
-                                enter = fadeIn() + expandHorizontally(),
-                                exit = fadeOut() + shrinkHorizontally()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .padding(start = 12.dp)
-                                        .clip(CircleShape)
-                                        .background(IccColors.Gold.copy(alpha = 0.15f))
-                                        .clickable { /* pending scans replay automatically */ }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                        .testTag(TestTags.SYNC_BADGE),
-                                    verticalAlignment = Alignment.CenterVertically
+        if (showSync) {
+            PendingScansSheet(
+                count = pendingScans,
+                syncing = syncing,
+                lastAttempt = lastSyncAttempt,
+                isConnected = isConnected,
+                onSendNow = viewModel::sendPendingScans,
+                onDismiss = { showSync = false }
+            )
+        }
+
+        Scaffold(
+            topBar = {
+                if (!immersive) {
+                    TopAppBar(
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(titleResFor(selected)), fontWeight = FontWeight.Black)
+                                AnimatedVisibility(
+                                    visible = pendingScans > 0,
+                                    enter = fadeIn() + expandHorizontally(),
+                                    exit = fadeOut() + shrinkHorizontally()
                                 ) {
-                                    Text("⟳", color = IccColors.Gold)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        pendingScans.toString(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = IccColors.Gold
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .padding(start = 12.dp)
+                                            .clip(CircleShape)
+                                            .background(IccColors.Gold.copy(alpha = 0.15f))
+                                            .clickable { showSync = true }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            .testTag(TestTags.SYNC_BADGE),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        SyncIcon(spinning = syncing, sizeDp = 16)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            pendingScans.toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = IccColors.Gold
+                                        )
+                                    }
                                 }
                             }
+                        },
+                        actions = {
+                            IconButton(onClick = { showProfile = true }) {
+                                Avatar(url = session.user.avatar, name = session.user.displayName, sizeDp = 34)
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors()
+                    )
+                }
+            },
+            bottomBar = {
+                // Android keeps an opaque Material NavigationBar. iOS uses a translucent glass bar
+                // overlaid over the content (below) so the content shows through it.
+                if (!immersive && tabs.size > 1 && !isIOS) {
+                    NavigationBar(Modifier.testTag(TestTags.TAB_BAR)) {
+                        tabs.forEach { tab ->
+                            NavigationBarItem(
+                                selected = selected == tab,
+                                onClick = { selected = tab },
+                                icon = { AppIcon(glyphFor(tab), tint = LocalContentColor.current, sizeDp = 24) },
+                                label = { Text(stringResource(tab.labelRes)) }
+                            )
                         }
-                    },
-                    actions = {
-                        IconButton(onClick = { showProfile = true }) {
-                            Avatar(url = session.user.avatar, name = session.user.displayName, sizeDp = 34)
+                    }
+                }
+            },
+            // iOS: let the content flow to the very bottom so it shows through the glass bar.
+            contentWindowInsets = if (isIOS) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                Box(Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = selected,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "tab"
+                    ) { targetSelected ->
+                        when (targetSelected) {
+                            AppTab.Passenger -> PassengerScreen()
+                            AppTab.Driver -> DriverScreen()
+                            AppTab.AdminShuttles -> AdminShuttlesScreen()
+                            AppTab.Attendance -> AttendanceFlow(
+                                capabilities = session.capabilities,
+                                onImmersiveChange = {
+                                    immersive = it
+                                    viewModel.setScannerOpen(it)
+                                }
+                            )
+                            AppTab.Stats -> StatsFlow()
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors()
+                    }
+                }
+                // iOS translucent (Liquid-Glass-like) tab bar over the content.
+                if (!immersive && tabs.size > 1 && isIOS) {
+                    IosTabBar(
+                        tabs = tabs,
+                        selected = selected,
+                        onSelect = { selected = it },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Gold sync arrows, turning while queued scans are being sent. */
+@Composable
+private fun SyncIcon(spinning: Boolean, sizeDp: Int) {
+    val turn = rememberInfiniteTransition(label = "sync")
+    val angle by turn.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
+        label = "syncAngle"
+    )
+    AppIcon(
+        AppGlyph.Sync,
+        tint = IccColors.Gold,
+        sizeDp = sizeDp,
+        modifier = Modifier.graphicsLayer { rotationZ = if (spinning) angle else 0f }
+    )
+}
+
+/**
+ * What the gold badge means: scans kept on the phone, sent automatically when the network
+ * comes back; when the last try was; and a way to send them right now.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PendingScansSheet(
+    count: Int,
+    syncing: Boolean,
+    lastAttempt: String?,
+    isConnected: Boolean,
+    onSendNow: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SyncIcon(spinning = syncing, sizeDp = 24)
+                Text(
+                    pluralStringResource(Res.plurals.sync_sheet_title, count, count),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
             }
-        },
-        bottomBar = {
-            // Android keeps an opaque Material NavigationBar. iOS uses a translucent glass bar
-            // overlaid over the content (below) so the content shows through it.
-            if (!immersive && tabs.size > 1 && !isIOS) {
-                NavigationBar(Modifier.testTag(TestTags.TAB_BAR)) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = selected == tab,
-                            onClick = { selected = tab },
-                            icon = { AppIcon(glyphFor(tab), tint = LocalContentColor.current, sizeDp = 24) },
-                            label = { Text(stringResource(tab.labelRes)) }
-                        )
-                    }
-                }
+            Text(stringResource(Res.string.sync_sheet_explanation), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                lastAttempt?.let { stringResource(Res.string.sync_sheet_last_attempt, it) }
+                    ?: stringResource(Res.string.sync_sheet_no_attempt),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!isConnected) {
+                Text(
+                    stringResource(Res.string.sync_sheet_offline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-        },
-        // iOS: let the content flow to the very bottom so it shows through the glass bar.
-        contentWindowInsets = if (isIOS) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            Box(Modifier.fillMaxSize()) {
-                AnimatedContent(
-                    targetState = selected,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "tab"
-                ) { targetSelected ->
-                    when (targetSelected) {
-                        AppTab.Passenger -> PassengerScreen()
-                        AppTab.Driver -> DriverScreen()
-                        AppTab.AdminShuttles -> AdminShuttlesScreen()
-                        AppTab.Attendance -> AttendanceFlow(
-                            capabilities = session.capabilities,
-                            onImmersiveChange = { immersive = it }
-                        )
-                        AppTab.Stats -> StatsFlow()
-                    }
-                }
-            }
-            // iOS translucent (Liquid-Glass-like) tab bar over the content.
-            if (!immersive && tabs.size > 1 && isIOS) {
-                IosTabBar(
-                    tabs = tabs,
-                    selected = selected,
-                    onSelect = { selected = it },
-                    modifier = Modifier.align(Alignment.BottomCenter)
+            Button(
+                onClick = onSendNow,
+                enabled = !syncing,
+                colors = ButtonDefaults.buttonColors(containerColor = IccColors.Blue),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(52.dp)
+            ) {
+                Text(
+                    stringResource(if (syncing) Res.string.sync_sheet_sending else Res.string.sync_sheet_send_now),
+                    fontWeight = FontWeight.Bold
                 )
             }
         }

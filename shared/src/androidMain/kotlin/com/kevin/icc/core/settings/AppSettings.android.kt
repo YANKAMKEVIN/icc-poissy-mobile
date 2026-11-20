@@ -14,6 +14,18 @@ private class AndroidAppSettings : AppSettings {
         // boolean, so the blocking cost is negligible.
         prefs.edit().putBoolean("biometric_enabled", enabled).commit()
     }
+
+    override fun isScanSoundEnabled(): Boolean = prefs.getBoolean("scan_sound_enabled", true)
+
+    override fun setScanSoundEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("scan_sound_enabled", enabled).apply()
+    }
+
+    override fun themeMode(): ThemeMode = ThemeMode.fromKey(prefs.getString("theme_mode", null))
+
+    override fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString("theme_mode", mode.key).apply()
+    }
 }
 
 actual fun createAppSettings(): AppSettings = AndroidAppSettings()

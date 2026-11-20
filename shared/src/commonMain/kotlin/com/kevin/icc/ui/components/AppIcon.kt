@@ -13,11 +13,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /** App-wide line-icon set, drawn to a coherent outline style (replaces emojis). */
-enum class AppGlyph { Bus, Steering, Radar, People, BarChart, Train, Church, Pause, Fingerprint }
+enum class AppGlyph {
+    Bus, Steering, Radar, People, BarChart, Train, Church, Pause, Fingerprint, Sync,
+    Pencil, Star, Child, Person, Antenna, Hourglass, Bolt, Check, Close, Alert, Play
+}
 
 @Composable
 fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, sizeDp: Int = 24) {
@@ -35,6 +39,15 @@ fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, sizeDp:
                 style = if (fill) androidx.compose.ui.graphics.drawscope.Fill else st)
         fun arc(fx: Float, fy: Float, fw: Float, fh: Float, start: Float, sweep: Float) =
             drawArc(tint, start, sweep, false, o(fx, fy), Size(s * fw, s * fh), style = st)
+        /** Closed polygon through (x, y) pairs, outlined or filled. */
+        fun poly(fill: Boolean, vararg xy: Float) {
+            val path = Path().apply {
+                moveTo(s * xy[0], s * xy[1])
+                for (i in 2 until xy.size step 2) lineTo(s * xy[i], s * xy[i + 1])
+                close()
+            }
+            if (fill) drawPath(path, tint) else drawPath(path, tint, style = st)
+        }
 
         when (glyph) {
             AppGlyph.Bus -> {
@@ -95,6 +108,81 @@ fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, sizeDp:
             AppGlyph.Pause -> {
                 rrect(0.33f, 0.24f, 0.12f, 0.52f, 0.06f, fill = true)
                 rrect(0.55f, 0.24f, 0.12f, 0.52f, 0.06f, fill = true)
+            }
+            AppGlyph.Sync -> {
+                // Two arcs chasing each other clockwise, each ending in an arrow head.
+                arc(0.2f, 0.2f, 0.6f, 0.6f, 200f, 140f)
+                arc(0.2f, 0.2f, 0.6f, 0.6f, 20f, 140f)
+                for (endDeg in listOf(340f, 160f)) {
+                    val a = endDeg * PI.toFloat() / 180f
+                    val tx = 0.5f + 0.3f * cos(a)
+                    val ty = 0.5f + 0.3f * sin(a)
+                    val dx = -sin(a)   // clockwise tangent at the arc's end
+                    val dy = cos(a)
+                    for (wing in listOf(-0.6f, 0.6f)) {
+                        val wx = dx * cos(wing) - dy * sin(wing)
+                        val wy = dx * sin(wing) + dy * cos(wing)
+                        line(tx, ty, tx - 0.16f * wx, ty - 0.16f * wy)
+                    }
+                }
+            }
+            AppGlyph.Pencil -> {
+                poly(false, 0.20f, 0.80f, 0.25f, 0.61f, 0.64f, 0.22f, 0.78f, 0.36f, 0.39f, 0.75f)
+                line(0.56f, 0.30f, 0.70f, 0.44f)             // ferrule
+            }
+            AppGlyph.Star -> {
+                val pts = FloatArray(20)
+                for (i in 0 until 10) {
+                    val r = if (i % 2 == 0) 0.40f else 0.17f
+                    val a = (-90f + i * 36f) * PI.toFloat() / 180f
+                    pts[2 * i] = 0.5f + r * cos(a)
+                    pts[2 * i + 1] = 0.54f + r * sin(a)
+                }
+                poly(false, *pts)
+            }
+            AppGlyph.Child -> {
+                ring(0.5f, 0.24f, 0.11f)                     // head
+                line(0.5f, 0.38f, 0.5f, 0.62f)               // body
+                line(0.30f, 0.47f, 0.70f, 0.47f)             // arms
+                line(0.5f, 0.62f, 0.36f, 0.84f)              // legs
+                line(0.5f, 0.62f, 0.64f, 0.84f)
+            }
+            AppGlyph.Person -> {
+                ring(0.5f, 0.33f, 0.14f)                     // head
+                arc(0.22f, 0.56f, 0.56f, 0.56f, 180f, 180f)  // shoulders
+            }
+            AppGlyph.Antenna -> {
+                dot(0.5f, 0.42f, 0.06f)
+                line(0.5f, 0.48f, 0.5f, 0.86f)               // mast
+                arc(0.32f, 0.24f, 0.36f, 0.36f, 135f, 90f)   // inner waves
+                arc(0.32f, 0.24f, 0.36f, 0.36f, -45f, 90f)
+                arc(0.17f, 0.09f, 0.66f, 0.66f, 140f, 80f)   // outer waves
+                arc(0.17f, 0.09f, 0.66f, 0.66f, -40f, 80f)
+            }
+            AppGlyph.Hourglass -> {
+                line(0.26f, 0.14f, 0.74f, 0.14f)
+                line(0.26f, 0.86f, 0.74f, 0.86f)
+                poly(false, 0.32f, 0.14f, 0.68f, 0.14f, 0.5f, 0.5f)
+                poly(false, 0.32f, 0.86f, 0.68f, 0.86f, 0.5f, 0.5f)
+                poly(true, 0.40f, 0.86f, 0.60f, 0.86f, 0.5f, 0.74f)  // sand
+            }
+            AppGlyph.Bolt -> {
+                poly(true, 0.58f, 0.08f, 0.24f, 0.56f, 0.47f, 0.56f, 0.40f, 0.92f, 0.76f, 0.42f, 0.53f, 0.42f)
+            }
+            AppGlyph.Check -> {
+                line(0.22f, 0.53f, 0.42f, 0.73f)
+                line(0.42f, 0.73f, 0.78f, 0.31f)
+            }
+            AppGlyph.Close -> {
+                line(0.28f, 0.28f, 0.72f, 0.72f)
+                line(0.72f, 0.28f, 0.28f, 0.72f)
+            }
+            AppGlyph.Alert -> {
+                line(0.5f, 0.20f, 0.5f, 0.58f)
+                dot(0.5f, 0.78f, 0.065f)
+            }
+            AppGlyph.Play -> {
+                poly(true, 0.32f, 0.20f, 0.32f, 0.80f, 0.80f, 0.50f)
             }
             AppGlyph.Fingerprint -> {
                 arc(0.35f, 0.35f, 0.3f, 0.3f, 180f, 180f)

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch screen: same background as the login screen, so the logo hands over without a flash. -->
+    <color name="splash_background">#FEF7FF</color>
+    <color name="splash_monogram">#111111</color>
+</resources>

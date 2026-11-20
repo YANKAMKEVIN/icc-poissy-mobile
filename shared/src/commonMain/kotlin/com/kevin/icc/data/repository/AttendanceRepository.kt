@@ -30,7 +30,7 @@ open class AttendanceRepository(private val remote: IccRemoteDataSource) {
         return remote.search(trimmed)
     }
 
-    suspend fun checkInMember(userId: Int, serviceId: Int): ScanResult = remote.manual(userId, serviceId)
+    open suspend fun checkInMember(userId: Int, serviceId: Int): ScanResult = remote.manual(userId, serviceId)
 
     suspend fun checkInGuest(
         serviceId: Int,

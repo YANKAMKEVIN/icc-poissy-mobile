@@ -2,6 +2,8 @@ package com.kevin.icc.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
@@ -29,8 +31,34 @@ internal val IosColorScheme: ColorScheme = lightColorScheme(
 )
 
 /**
+ * iOS dark palette, built on the near-black of the scanner (ScanBg) with its card grey (ScanCard),
+ * so that moving between the scanner and the rest of the app no longer flashes white.
+ */
+internal val IosDarkColorScheme: ColorScheme = darkColorScheme(
+    primary = Blue,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF0A2A4D),
+    onPrimaryContainer = Color(0xFFD6E4FF),
+    secondary = Color(0xFFB7C6E0),
+    background = IccColors.ScanBg,
+    onBackground = Color.White,
+    surface = IccColors.ScanCard,
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF2C2C2E),
+    onSurfaceVariant = Color(0xFFAEAEB2),
+    outline = Color(0xFF636366),
+    outlineVariant = Color(0xFF3A3A3C),
+    surfaceContainerLowest = IccColors.ScanBg,
+    surfaceContainerLow = IccColors.ScanCard,
+    surfaceContainer = IccColors.ScanCard,
+    surfaceContainerHigh = Color(0xFF2C2C2E),
+    surfaceContainerHighest = Color(0xFF2C2C2E)
+)
+
+/**
  * Platform-adaptive app theme. iOS keeps the iOS-native "grouped" look; Android renders a
  * Material 3 theme (Material You dynamic colours on Android 12+, a brand baseline otherwise).
+ * [darkTheme]: the profile's Clair / Sombre / Auto choice, resolved against the phone setting.
  */
 @Composable
-expect fun IccTheme(content: @Composable () -> Unit)
+expect fun IccTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit)

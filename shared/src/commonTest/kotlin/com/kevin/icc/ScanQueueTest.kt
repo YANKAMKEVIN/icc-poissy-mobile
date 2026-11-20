@@ -134,4 +134,38 @@ class ScanQueueTest {
         assertEquals(listOf("a", "b"), repo.sent)
         assertEquals(0, queue.pending.value.size)
     }
+
+    /** Network failure first, then each send waits for [gate] before succeeding. */
+    private class GatedRepo : AttendanceRepository(IccRemoteDataSource(
+        HttpClient(MockEngine { respond("", HttpStatusCode.OK) }), GlobalErrorBus()
+    )) {
+        var offline = true
+        val gate = CompletableDeferred<Unit>()
+        override suspend fun scan(token: String, serviceId: Int): ScanResult {
+            if (offline) throw IccApiException(ApiError(null, "No net", ApiError.Kind.Network))
+            gate.await()
+            return ScanResult(status = "ok")
+        }
+    }
+
+    @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun aReplayIsFlaggedWhileRunningAndRemembersWhenItWasTried() = runTest {
+        val repo = GatedRepo()
+        val queue = ScanQueue(repo, FakeConnectivity(), backgroundScope) { "10:42" }
+        queue.submit("t", 1)
+        assertEquals(null, queue.lastAttempt.value)
+        assertEquals(false, queue.replaying.value)
+
+        repo.offline = false
+        val replay = launch { queue.replay() }
+        advanceUntilIdle()
+        assertEquals(true, queue.replaying.value)
+        assertEquals("10:42", queue.lastAttempt.value)
+
+        repo.gate.complete(Unit)
+        replay.join()
+        assertEquals(false, queue.replaying.value)
+        assertEquals(0, queue.pending.value.size)
+    }
 }

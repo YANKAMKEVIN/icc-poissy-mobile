@@ -6,6 +6,9 @@ import com.kevin.icc.core.config.defaultApiBaseUrl
 import com.kevin.icc.core.error.GlobalErrorBus
 import com.kevin.icc.core.platform.ConnectivityObserver
 import com.kevin.icc.core.platform.HapticFeedback
+import com.kevin.icc.core.platform.ScanSounds
+import com.kevin.icc.core.platform.SwitchableScanSounds
+import com.kevin.icc.core.platform.createScanSounds
 import com.kevin.icc.core.platform.LocationProvider
 import com.kevin.icc.core.platform.createConnectivityObserver
 import com.kevin.icc.core.platform.createHapticFeedback
@@ -55,6 +58,7 @@ val appModule: Module = module {
     // Platform
     single<LocationProvider> { createLocationProvider() }
     single<HapticFeedback> { createHapticFeedback() }
+    single<ScanSounds> { SwitchableScanSounds(createScanSounds()) { get<AppSettings>().isScanSoundEnabled() } }
     single<ConnectivityObserver> { createConnectivityObserver() }
     single<BiometricAuthenticator> { createBiometricAuthenticator() }
 
@@ -76,6 +80,6 @@ val appModule: Module = module {
     viewModel { StatsViewModel(get()) }
     viewModel { MonitoringLiveViewModel(get()) }
     viewModel { (services: List<com.kevin.icc.domain.model.Service>) -> WeekSummaryViewModel(services, get()) }
-    viewModel { (serviceId: Int) -> CheckInViewModel(serviceId, get(), get(), get()) }
+    viewModel { (serviceId: Int) -> CheckInViewModel(serviceId, get(), get(), get(), get()) }
     viewModel { (serviceId: Int) -> MonitoringViewModel(serviceId, get()) }
 }

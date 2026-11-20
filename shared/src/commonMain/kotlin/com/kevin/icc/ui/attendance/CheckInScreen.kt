@@ -91,8 +91,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextAlign
 
 import androidx.compose.foundation.layout.statusBarsPadding
-
-private val Dim = Color(0xFF8E8E93)
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
+import com.kevin.icc.ui.components.AnimatedNumber
+import com.kevin.icc.ui.components.AppGlyph
+import com.kevin.icc.ui.components.AppIcon
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 
 @Composable
 fun CheckInScreen(
@@ -103,6 +109,7 @@ fun CheckInScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showGuest by remember { mutableStateOf(false) }
     var showManual by remember { mutableStateOf(false) }
+    var showRecent by remember { mutableStateOf(false) }
     var torchOn by remember { mutableStateOf(false) }
     
     // Visual feedback for scan
@@ -120,24 +127,20 @@ fun CheckInScreen(
     }
 
     com.kevin.icc.ui.components.PollingEffect(viewModel::startPolling, viewModel::stopPolling)
+    // The phone stays ready between two arrivals instead of going to sleep at the door.
+    com.kevin.icc.core.platform.KeepScreenOn()
 
     Box(Modifier.fillMaxSize().background(IccColors.ScanBg)) {
         Column(Modifier.fillMaxSize()) {
-            // Header
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(service.name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        listOfNotNull(service.date, service.time, service.location).joinToString(" · "),
-                        color = Dim, style = MaterialTheme.typography.labelSmall
-                    )
-                }
-                Pill("✕ Quitter", onClick = onBack)
-            }
+            // Header: same place and shape as every other screen, a 48 dp cross to leave the check-in.
+            com.kevin.icc.ui.components.ScreenHeader(
+                service.name,
+                onBack = onBack,
+                subtitle = listOfNotNull(service.date, service.time, service.location).joinToString(" · "),
+                dark = true,
+                close = true,
+                modifier = Modifier.statusBarsPadding()
+            )
 
             // Scanner with corner-bracket frame
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -191,6 +194,7 @@ fun CheckInScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            AppIcon(AppGlyph.Child, tint = Color(0xFF4FC3F7), sizeDp = 20)
                             Text(
                                 stringResource(Res.string.attendance_undo_child),
                                 color = Color(0xFF4FC3F7),
@@ -232,17 +236,18 @@ fun CheckInScreen(
                 Modifier.fillMaxWidth().padding(16.dp).height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ActionCard("✍️", stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.MANUAL_ENTRY_CARD)) { showManual = true }
-                ActionCard("⭐", stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.GUEST_ENTRY_CARD)) { showGuest = true }
-                ActionCard("🧒", stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f).fillMaxHeight().testTag(TestTags.CHILD_ENTRY_CARD)) { viewModel.checkInChild() }
-                ActionCard(state.count.toString(), stringResource(Res.string.attendance_presents), IccColors.ScanCard, Color.White, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.SCAN_COUNT_BADGE), isCount = true) {}
+                ActionCard(AppGlyph.Pencil, stringResource(Res.string.attendance_manual_entry).replace(" ", "\n"), IccColors.ScanCard, Color.White, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.MANUAL_ENTRY_CARD)) { showManual = true }
+                ActionCard(AppGlyph.Star, stringResource(Res.string.attendance_guest), Color(0xFF3A2E0B), IccColors.Gold, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.GUEST_ENTRY_CARD)) { showGuest = true }
+                ActionCard(AppGlyph.Child, stringResource(Res.string.attendance_child_under_12), Color(0xFF0B2A3A), Color(0xFF4FC3F7), Modifier.weight(1f).fillMaxHeight().testTag(TestTags.CHILD_ENTRY_CARD)) { viewModel.checkInChild() }
+                CountCard(state.count, Modifier.weight(1f).fillMaxHeight().testTag(TestTags.SCAN_COUNT_BADGE)) { showRecent = true }
             }
         }
     }
 
     if (showGuest) GuestSheet(onDismiss = { showGuest = false }) { fn, ln, g, fv ->
-        viewModel.checkInGuest(fn, ln, g, fv); showGuest = false
+        viewModel.checkInGuest(fn, ln, g, fv)
     }
+    if (showRecent) RecentSheet(state.recent, onDismiss = { showRecent = false })
     if (showManual) ManualSheet(
         state, viewModel,
         onDismiss = {
@@ -258,13 +263,13 @@ fun CheckInScreen(
 }
 
 /** Colours and symbol of each result; the symbol keeps them apart without relying on colour. */
-private class FeedbackStyle(val symbol: String, val accent: Color, val background: Color)
+private class FeedbackStyle(val symbol: AppGlyph, val accent: Color, val background: Color)
 
 private fun FeedbackKind.style(): FeedbackStyle = when (this) {
-    FeedbackKind.Success -> FeedbackStyle("✓", Color(0xFF34D399), Color(0xFF0F3D2E))
-    FeedbackKind.AlreadyPresent -> FeedbackStyle("!", Color(0xFFFFC94D), Color(0xFF3A2E0B))
-    FeedbackKind.Queued -> FeedbackStyle("⏳", Color(0xFF4FC3F7), Color(0xFF0B2A3A))
-    FeedbackKind.Error -> FeedbackStyle("✕", Color(0xFFFF6B6B), Color(0xFF3A1215))
+    FeedbackKind.Success -> FeedbackStyle(AppGlyph.Check, Color(0xFF34D399), Color(0xFF0F3D2E))
+    FeedbackKind.AlreadyPresent -> FeedbackStyle(AppGlyph.Alert, Color(0xFFFFC94D), Color(0xFF3A2E0B))
+    FeedbackKind.Queued -> FeedbackStyle(AppGlyph.Hourglass, Color(0xFF4FC3F7), Color(0xFF0B2A3A))
+    FeedbackKind.Error -> FeedbackStyle(AppGlyph.Close, Color(0xFFFF6B6B), Color(0xFF3A1215))
 }
 
 /** Large, high-contrast result of the last check-in, readable at arm's length and announced by screen readers. */
@@ -290,13 +295,7 @@ private fun FeedbackBanner(feedback: Feedback) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(style.accent), contentAlignment = Alignment.Center) {
-            Text(
-                style.symbol,
-                color = style.background,
-                fontWeight = FontWeight.Black,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.clearAndSetSemantics {}
-            )
+            AppIcon(style.symbol, tint = style.background, sizeDp = 26, modifier = Modifier.clearAndSetSemantics {})
         }
         Text(
             message,
@@ -325,7 +324,7 @@ private fun SyncStatusCard(isOffline: Boolean, pendingCount: Int, onRetry: () ->
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(if (isOffline) "📡" else "⏳", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics {})
+        AppIcon(if (isOffline) AppGlyph.Antenna else AppGlyph.Hourglass, tint = accent, sizeDp = 26, modifier = Modifier.clearAndSetSemantics {})
         Column(Modifier.weight(1f)) {
             Text(
                 when {
@@ -353,88 +352,213 @@ private fun SyncStatusCard(isOffline: Boolean, pendingCount: Int, onRetry: () ->
 }
 
 @Composable
-private fun Pill(text: String, onClick: () -> Unit) {
-    Text(
-        text, color = Color.White, style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.scaleOnClick { onClick() }
-            .clip(RoundedCornerShape(12.dp)).background(IccColors.ScanCard)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-    )
-}
-
-@Composable
-private fun ActionCard(icon: String, label: String, bg: Color, fg: Color, modifier: Modifier, isCount: Boolean = false, onClick: () -> Unit) {
+private fun ActionCard(icon: AppGlyph, label: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier.scaleOnClick(onClick = onClick).clip(RoundedCornerShape(16.dp)).background(bg).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
-        Text(icon, color = fg, fontWeight = FontWeight.Bold, style = if (isCount) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge)
+        AppIcon(icon, tint = fg, sizeDp = 28)
         Text(label, color = fg, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }
 
+/** Present count; bounces on each new presence and opens "Derniers pointages". */
+@Composable
+private fun CountCard(count: Int, modifier: Modifier, onClick: () -> Unit) {
+    val bounce = remember { Animatable(1f) }
+    var previous by remember { mutableStateOf(count) }
+    LaunchedEffect(count) {
+        if (count > previous) {
+            bounce.animateTo(1.18f, tween(120))
+            bounce.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
+        }
+        previous = count
+    }
+    Column(
+        modifier.scaleOnClick(onClick = onClick).clip(RoundedCornerShape(16.dp)).background(IccColors.ScanCard).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+    ) {
+        AnimatedNumber(
+            count,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.graphicsLayer { scaleX = bounce.value; scaleY = bounce.value }
+        )
+        Text(stringResource(Res.string.attendance_presents), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    }
+}
+
+/** The last check-ins made on this phone: answers "did I really scan them?" without rescanning. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecentSheet(recent: List<RecentCheckIn>, onDismiss: () -> Unit) {
+    val sheet = rememberModalBottomSheetState()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(stringResource(Res.string.attendance_recent_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(Res.string.attendance_recent_hint),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (recent.isEmpty()) {
+                Text(
+                    stringResource(Res.string.attendance_recent_empty),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)
+                )
+            } else {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(recent, key = { it.id }) { entry ->
+                        RecentRow(entry)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentRow(entry: RecentCheckIn) {
+    val name = entry.name ?: stringResource(
+        when (entry.mode) {
+            CheckInMode.Qr, CheckInMode.Manual -> Res.string.attendance_recent_badge
+            CheckInMode.Guest -> Res.string.attendance_guest
+            CheckInMode.Child -> Res.string.attendance_child_under_12
+        }
+    )
+    val (label, color) = when {
+        entry.pending -> stringResource(Res.string.attendance_mode_pending) to Color(0xFFB7791F)
+        else -> when (entry.mode) {
+            CheckInMode.Qr -> stringResource(Res.string.attendance_mode_qr) to IccColors.Blue
+            CheckInMode.Manual -> stringResource(Res.string.attendance_mode_manual) to IccColors.Teal
+            CheckInMode.Guest -> stringResource(Res.string.attendance_guest) to IccColors.Gold
+            CheckInMode.Child -> stringResource(Res.string.attendance_mode_child) to Color(0xFF0288D1)
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(entry.time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.14f))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
+
+/**
+ * Guest check-in. "Enregistrer et suivant" saves and clears the form without closing it, so a
+ * family of visitors goes through in a row; the buttons stay above the keyboard.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, Boolean) -> Unit) {
-    val sheet = rememberModalBottomSheetState()
+    // Fully open from the start, so the save buttons are on screen without dragging the sheet up.
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var firstname by remember { mutableStateOf("") }
     var lastname by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf<Gender?>(null) }
     var firstVisit by remember { mutableStateOf(false) }
-    
+    var added by remember { mutableStateOf(0) }
+
     val focusManager = LocalFocusManager.current
+    val firstField = remember { FocusRequester() }
+
+    fun save() = onSave(firstname, lastname, gender, firstVisit)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(bottom = 16.dp)
         ) {
-            Text("Enregistrer un invité", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Prénom et nom optionnels", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            
-            OutlinedTextField(
-                value = firstname, 
-                onValueChange = { firstname = it }, 
-                label = { Text("Prénom (optionnel)") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
-            )
-            
-            OutlinedTextField(
-                value = lastname, 
-                onValueChange = { lastname = it }, 
-                label = { Text("Nom (optionnel)") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                com.kevin.icc.ui.components.IconOptionCard("♂", "Homme", gender == Gender.Male, { gender = Gender.Male }, Modifier.weight(1f))
-                com.kevin.icc.ui.components.IconOptionCard("♀", "Femme", gender == Gender.Female, { gender = Gender.Female }, Modifier.weight(1f))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(firstVisit, { firstVisit = it })
-                Text("⭐ Première visite")
+            // Only the form scrolls: the action buttons below stay visible right above the keyboard.
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Enregistrer un invité", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Prénom et nom optionnels", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                if (added > 0) {
+                    Text(
+                        pluralStringResource(Res.plurals.attendance_guests_added, added, added),
+                        color = Color(0xFF1E7A46),
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
+
+                OutlinedTextField(
+                    value = firstname,
+                    onValueChange = { firstname = it },
+                    label = { Text("Prénom (optionnel)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().focusRequester(firstField),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
+                )
+
+                OutlinedTextField(
+                    value = lastname,
+                    onValueChange = { lastname = it },
+                    label = { Text("Nom (optionnel)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.kevin.icc.ui.components.IconOptionCard("♂", "Homme", gender == Gender.Male, { gender = Gender.Male }, Modifier.weight(1f))
+                    com.kevin.icc.ui.components.IconOptionCard("♀", "Femme", gender == Gender.Female, { gender = Gender.Female }, Modifier.weight(1f))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(firstVisit, { firstVisit = it })
+                    AppIcon(AppGlyph.Star, tint = IccColors.Gold, sizeDp = 18)
+                    Text("Première visite", modifier = Modifier.padding(start = 6.dp))
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.action_cancel)) }
+                OutlinedButton(
+                    onClick = {
+                        save()
+                        added += 1
+                        firstname = ""; lastname = ""; gender = null; firstVisit = false
+                        firstField.requestFocus()
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text(stringResource(Res.string.attendance_guest_save_next), textAlign = TextAlign.Center) }
                 Button(
-                    onClick = { onSave(firstname, lastname, gender, firstVisit) },
+                    onClick = { save(); onDismiss() },
                     colors = ButtonDefaults.buttonColors(containerColor = IccColors.Blue),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) { Text(stringResource(Res.string.action_save)) }
             }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
+            ) { Text(stringResource(if (added > 0) Res.string.attendance_guest_done else Res.string.action_cancel)) }
         }
     }
 }

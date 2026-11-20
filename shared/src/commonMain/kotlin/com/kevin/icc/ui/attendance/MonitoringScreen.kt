@@ -12,7 +12,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +38,11 @@ import com.kevin.icc.ui.components.ChartSeries
 import com.kevin.icc.ui.components.ErrorState
 import com.kevin.icc.ui.components.InitialsAvatar
 import com.kevin.icc.ui.components.IconStatTile
+import com.kevin.icc.ui.components.ScreenHeader
+import iccmobile.shared.generated.resources.Res
+import iccmobile.shared.generated.resources.monitoring_first_visits
+import org.jetbrains.compose.resources.stringResource
+import com.kevin.icc.ui.components.AppGlyph
 import com.kevin.icc.ui.components.shimmer
 import com.kevin.icc.ui.components.PollingEffect
 import com.kevin.icc.ui.components.StatAccents
@@ -76,10 +80,7 @@ fun MonitoringScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("← Cultes") }
-                Text(service.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp))
-            }
+            ScreenHeader(service.name, onBack = onBack)
             
             androidx.compose.animation.AnimatedContent(
                 targetState = state,
@@ -125,8 +126,8 @@ private fun Dashboard(m: Monitoring, timeline: TimelineState) {
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconStatTile("👥", m.total.toString(), "Total", StatAccents.Navy, Modifier.weight(1f).height(TILE_HEIGHT))
-                IconStatTile("📊", m.pct?.let { "$it %" } ?: "—", "Remplissage", StatAccents.Blue, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile(AppGlyph.People, m.total.toString(), "Total", StatAccents.Navy, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile(AppGlyph.BarChart, m.pct?.let { "$it %" } ?: "—", "Remplissage", StatAccents.Blue, Modifier.weight(1f).height(TILE_HEIGHT))
             }
         }
         item {
@@ -140,14 +141,14 @@ private fun Dashboard(m: Monitoring, timeline: TimelineState) {
         item { AffluenceGraphCard(timeline) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconStatTile("🧑", m.adults.toString(), "Adultes", StatAccents.Navy, Modifier.weight(1f).height(TILE_HEIGHT))
-                IconStatTile("🧒", m.children.toString(), "Enfants", StatAccents.Orange, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile(AppGlyph.Person, m.adults.toString(), "Adultes", StatAccents.Navy, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile(AppGlyph.Child, m.children.toString(), "Enfants", StatAccents.Orange, Modifier.weight(1f).height(TILE_HEIGHT))
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconStatTile("⚡", m.recent.toString(), "Récents (10 min)", StatAccents.Green, Modifier.weight(1f).height(TILE_HEIGHT))
-                IconStatTile("⭐", m.firstVisit.toString(), "1res visites", StatAccents.Violet, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile(AppGlyph.Bolt, m.recent.toString(), "Récents (10 min)", StatAccents.Green, Modifier.weight(1f).height(TILE_HEIGHT))
+                IconStatTile(AppGlyph.Star, m.firstVisit.toString(), stringResource(Res.string.monitoring_first_visits), StatAccents.Violet, Modifier.weight(1f).height(TILE_HEIGHT))
             }
         }
         if (m.recentScans.isNotEmpty()) {

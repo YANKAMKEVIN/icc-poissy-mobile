@@ -1,7 +1,6 @@
 package com.kevin.icc.ui.attendance
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,26 +35,54 @@ import com.kevin.icc.domain.model.WeekGroup
 import com.kevin.icc.domain.model.WeekSummary
 import com.kevin.icc.ui.components.AttendanceGauge
 import com.kevin.icc.ui.components.scaleOnClick
+import com.kevin.icc.ui.components.ScreenHeader
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import com.kevin.icc.domain.model.serviceMomentLabel
+import iccmobile.shared.generated.resources.Res
+import iccmobile.shared.generated.resources.attendance_details_action
+import iccmobile.shared.generated.resources.attendance_next_service
+import iccmobile.shared.generated.resources.attendance_scan_action
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import iccmobile.shared.generated.resources.attendance_week_services
 
-/** Step 1: pick a week. */
+/** Step 1: pick a week. The culte closest to now sits on top, one tap away from its scanner. */
 @Composable
 fun WeekPickerScreen(
     weeks: List<WeekGroup>,
+    nextService: Service?,
+    canCheckIn: Boolean,
+    canMonitor: Boolean,
+    onCheckIn: (Service) -> Unit,
+    onMonitor: (Service) -> Unit,
     onWeekSelected: (WeekGroup) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (nextService != null && (canCheckIn || canMonitor)) {
+            item {
+                NextServiceCard(
+                    service = nextService,
+                    canCheckIn = canCheckIn,
+                    canMonitor = canMonitor,
+                    onCheckIn = { onCheckIn(nextService) },
+                    onMonitor = { onMonitor(nextService) }
+                )
+            }
+        }
         item { Text("Choisir une semaine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         items(weeks) { week ->
             Card(
@@ -64,10 +91,75 @@ fun WeekPickerScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(week.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "${week.services.size} culte(s)",
+                        pluralStringResource(Res.plurals.attendance_week_services, week.services.size, week.services.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+        }
+    }
+}
+
+/** Big blue card for the culte closest to now: a 56 dp "Scanner" starts the check-in in one tap. */
+@Composable
+private fun NextServiceCard(
+    service: Service,
+    canCheckIn: Boolean,
+    canMonitor: Boolean,
+    onCheckIn: () -> Unit,
+    onMonitor: () -> Unit
+) {
+    val blue = com.kevin.icc.ui.theme.IccColors.Blue
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(blue)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            stringResource(Res.string.attendance_next_service).uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White.copy(alpha = 0.85f)
+        )
+        Text(service.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
+        Text(
+            listOfNotNull(serviceMomentLabel(service), service.location).joinToString(" · "),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Color.White.copy(alpha = 0.9f)
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (canCheckIn) {
+                Button(
+                    onClick = onCheckIn,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = blue),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f).height(56.dp)
+                ) {
+                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(22.dp))
+                    Text(
+                        stringResource(Res.string.attendance_scan_action),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
+            if (canMonitor) {
+                OutlinedButton(
+                    onClick = onMonitor,
+                    border = BorderStroke(1.5.dp, Color.White),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.height(56.dp).then(if (canCheckIn) Modifier else Modifier.weight(1f))
+                ) {
+                    Text(stringResource(Res.string.attendance_details_action), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -105,21 +197,7 @@ fun WeekServicesScreen(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.fillMaxSize()) {
-            // New, more visible back button header
-            Row(
-                Modifier.fillMaxWidth().padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
-                }
-                Text(
-                    week.label, 
-                    style = MaterialTheme.typography.titleMedium, 
-                    fontWeight = FontWeight.Black, 
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
+            ScreenHeader(week.label, onBack = onBack)
 
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -203,33 +281,42 @@ private fun ServiceCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = subColor
             )
-            if (present != null && !isClosest) {
-                AttendanceGauge(present = present, capacity = service.capacity)
+            if (present != null) {
+                AttendanceGauge(present = present, capacity = service.capacity, onColored = isClosest)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val actionColor = if (isClosest) Color.White else com.kevin.icc.ui.theme.IccColors.Blue
-                if (canCheckIn) ServiceAction(Icons.Outlined.QrCodeScanner, "Scan", actionColor, onCheckIn)
-                if (canMonitor) ServiceAction(Icons.Outlined.BarChart, "Détails", actionColor, onMonitor)
+            if (canCheckIn || canMonitor) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (canCheckIn) {
+                        Button(
+                            onClick = onCheckIn,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isClosest) Color.White else blue,
+                                contentColor = if (isClosest) blue else Color.White
+                            ),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text(stringResource(Res.string.attendance_scan_action), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    if (canMonitor) {
+                        val outline = if (isClosest) Color.White else blue
+                        OutlinedButton(
+                            onClick = onMonitor,
+                            border = BorderStroke(1.dp, outline),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = outline),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.BarChart, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text(stringResource(Res.string.attendance_details_action), fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun ServiceAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    color: Color,
-    onClick: () -> Unit
-) {
-    Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Text(label, color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 

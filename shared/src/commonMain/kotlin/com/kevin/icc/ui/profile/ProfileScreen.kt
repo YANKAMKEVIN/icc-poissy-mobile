@@ -46,12 +46,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +70,21 @@ import com.kevin.icc.ui.components.AdaptiveTextField
 import com.kevin.icc.ui.components.Avatar
 import com.kevin.icc.ui.theme.IccColors
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import iccmobile.shared.generated.resources.Res
+import iccmobile.shared.generated.resources.profile_scan_sound
+import iccmobile.shared.generated.resources.profile_scan_sound_hint
+import iccmobile.shared.generated.resources.profile_section_checkin
+import iccmobile.shared.generated.resources.profile_section_appearance
+import iccmobile.shared.generated.resources.theme_dark
+import iccmobile.shared.generated.resources.theme_light
+import iccmobile.shared.generated.resources.theme_system
+import com.kevin.icc.core.settings.ThemeMode
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +92,10 @@ fun ProfileScreen(
     session: AuthSession,
     biometricEnabled: Boolean,
     onToggleBiometric: (Boolean) -> Unit,
+    scanSoundEnabled: Boolean,
+    onToggleScanSound: (Boolean) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
     onLogout: () -> Unit,
     onBack: () -> Unit,
     viewModel: ProfileViewModel = koinViewModel()
@@ -146,17 +161,8 @@ fun ProfileScreen(
         }
     }
 
-    // Push-in entrance: slide from the right (iOS-like navigation push).
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    val screenIn by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(300),
-        label = "profileIn"
-    )
-
+    // The push / pop transition is drawn by RootScreen (same as the Affluence steps).
     Scaffold(
-        modifier = Modifier.graphicsLayer { translationX = (1f - screenIn) * size.width },
         topBar = {
             TopAppBar(
                 title = { Text(if (editing) "Modifier le profil" else "Profil", fontWeight = FontWeight.Black) },
@@ -310,15 +316,52 @@ fun ProfileScreen(
                             checked = biometricEnabled,
                             onCheckedChange = onToggleBiometric,
                             thumbContent = null,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFF34C759), // iOS system green
-                                checkedBorderColor = Color.Transparent,
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = Color(0xFFB9BEC7),
-                                uncheckedBorderColor = Color.Transparent
-                            )
+                            colors = iosSwitchColors()
                         )
+                    }
+                }
+
+                // POINTAGE
+                SectionHeader(stringResource(Res.string.profile_section_checkin))
+                InfoCard {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(Res.string.profile_scan_sound), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(Res.string.profile_scan_sound_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = scanSoundEnabled,
+                            onCheckedChange = onToggleScanSound,
+                            thumbContent = null,
+                            colors = iosSwitchColors()
+                        )
+                    }
+                }
+
+                // APPARENCE
+                SectionHeader(stringResource(Res.string.profile_section_appearance))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    val modes = listOf(
+                        ThemeMode.Light to Res.string.theme_light,
+                        ThemeMode.Dark to Res.string.theme_dark,
+                        ThemeMode.System to Res.string.theme_system
+                    )
+                    modes.forEachIndexed { index, (mode, label) ->
+                        SegmentedButton(
+                            selected = themeMode == mode,
+                            onClick = { onThemeModeChange(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text(stringResource(label)) }
                     }
                 }
 
@@ -332,6 +375,17 @@ fun ProfileScreen(
         }
     }
 }
+
+/** iOS-style switch: system green when on, light grey when off, no thumb icon. */
+@Composable
+private fun iosSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = Color.White,
+    checkedTrackColor = Color(0xFF34C759), // iOS system green
+    checkedBorderColor = Color.Transparent,
+    uncheckedThumbColor = Color.White,
+    uncheckedTrackColor = Color(0xFFB9BEC7),
+    uncheckedBorderColor = Color.Transparent
+)
 
 @Composable
 private fun AvatarActionRow(

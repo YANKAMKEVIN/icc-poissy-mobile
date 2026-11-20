@@ -7,6 +7,10 @@
     <string name="login_password_label">Mot de passe</string>
     <string name="login_button">Se connecter</string>
     <string name="login_error_invalid_email">Format d''email invalide</string>
+    <string name="login_forgot_password">Mot de passe oublié ?</string>
+    <string name="login_forgot_title">Mot de passe oublié</string>
+    <string name="login_forgot_message">Demandez au responsable de votre département de réinitialiser votre mot de passe. Une fois connecté, vous pourrez le changer depuis votre profil.</string>
+    <string name="login_version">Version %1$s</string>
 
     <!-- Navigation -->
     <string name="nav_shuttle">Navette</string>
@@ -24,7 +28,9 @@
     <string name="action_cancel">Annuler</string>
     <string name="action_save">Enregistrer</string>
     <string name="action_back">Retour</string>
+    <string name="action_quit_check_in">Quitter le pointage</string>
     <string name="action_confirm">Confirmer</string>
+    <string name="action_understood">Compris</string>
     <string name="action_logout_confirm_title">Déconnexion</string>
     <string name="action_logout_confirm_desc">Êtes-vous sûr de vouloir vous déconnecter ?</string>
 
@@ -40,7 +46,7 @@
     <string name="attendance_guest">Invité</string>
     <string name="attendance_child_under_12">-12 ans</string>
     <string name="attendance_presents">PRÉSENTS</string>
-    <string name="attendance_undo_child">🧒 −12 ans ajouté</string>
+    <string name="attendance_undo_child">−12 ans ajouté</string>
     <string name="attendance_feedback_success">Présence enregistrée</string>
     <string name="attendance_feedback_already">Déjà pointé pour ce culte</string>
     <string name="attendance_feedback_queued">Hors ligne : scan mis en attente</string>
@@ -49,16 +55,84 @@
         <item quantity="one">%1$d scan en attente</item>
         <item quantity="other">%1$d scans en attente</item>
     </plurals>
+    <plurals name="sync_sheet_title">
+        <item quantity="one">%1$d scan en attente d'envoi</item>
+        <item quantity="other">%1$d scans en attente d'envoi</item>
+    </plurals>
+    <string name="sync_sheet_explanation">Ces scans sont gardés sur le téléphone : rien n'est perdu. Ils partent tout seuls dès que le réseau revient.</string>
+    <string name="sync_sheet_last_attempt">Dernier essai d'envoi à %1$s</string>
+    <string name="sync_sheet_no_attempt">Pas encore d'essai d'envoi.</string>
+    <string name="sync_sheet_offline">Pas de réseau pour l'instant : l'envoi échouera tant que le téléphone est hors ligne.</string>
+    <string name="sync_sheet_send_now">Envoyer maintenant</string>
+    <string name="sync_sheet_sending">Envoi en cours…</string>
     <string name="attendance_offline">Hors ligne</string>
     <string name="attendance_offline_hint">Les scans sont gardés sur le téléphone et envoyés au retour du réseau.</string>
     <string name="attendance_pending_hint">Pas encore envoyés au serveur.</string>
     <string name="attendance_search_hint">Nom ou prénom… (min. 2 lettres)</string>
     <string name="attendance_search_empty">Aucun membre trouvé pour « %1$s ».</string>
     <string name="attendance_search_as_guest">Enregistrer comme invité</string>
+    <string name="attendance_recent_title">Derniers pointages</string>
+    <string name="attendance_recent_hint">Les 20 derniers pointages faits sur ce téléphone pendant la session.</string>
+    <string name="attendance_recent_empty">Aucun pointage pour l'instant.</string>
+    <string name="attendance_recent_badge">Badge scanné</string>
+    <string name="attendance_mode_qr">QR</string>
+    <string name="attendance_mode_manual">Manuel</string>
+    <string name="attendance_mode_child">Enfant</string>
+    <string name="attendance_mode_pending">En attente d'envoi</string>
+    <string name="attendance_guest_save_next">Enregistrer et suivant</string>
+    <string name="attendance_guest_done">Terminé</string>
+    <plurals name="attendance_guests_added">
+        <item quantity="one">%1$d invité ajouté</item>
+        <item quantity="other">%1$d invités ajoutés</item>
+    </plurals>
+    <string name="attendance_next_service">Prochain culte</string>
+    <string name="attendance_scan_action">Scanner</string>
+    <string name="attendance_details_action">Détails</string>
     <string name="attendance_search_error">Recherche impossible. Vérifiez votre connexion et réessayez.</string>
+
+    <!-- Monitoring -->
+    <plurals name="attendance_week_services">
+        <item quantity="one">%1$d culte</item>
+        <item quantity="other">%1$d cultes</item>
+    </plurals>
+    <string name="monitoring_first_visits">Premières visites</string>
+    <plurals name="live_adults">
+        <item quantity="one">%1$d adulte</item>
+        <item quantity="other">%1$d adultes</item>
+    </plurals>
+    <plurals name="live_children">
+        <item quantity="one">%1$d enfant</item>
+        <item quantity="other">%1$d enfants</item>
+    </plurals>
+    <string name="live_first_visit_sub">première visite</string>
+    <plurals name="live_recent_arrivals">
+        <item quantity="one">%1$d arrivée en 10 min</item>
+        <item quantity="other">%1$d arrivées en 10 min</item>
+    </plurals>
+    <plurals name="live_first_visits">
+        <item quantity="one">%1$d première visite</item>
+        <item quantity="other">%1$d premières visites</item>
+    </plurals>
+
+    <!-- Driver -->
+    <string name="driver_eta_label">Arrivée estimée</string>
+    <string name="driver_stop_service">Terminer le service</string>
+    <string name="driver_stop_confirm_title">Terminer le service ?</string>
+    <string name="driver_stop_confirm_message">La navette disparaîtra de l'écran des passagers.</string>
+    <string name="driver_stop_confirm">Terminer</string>
+    <string name="driver_stop_keep">Continuer</string>
 
     <!-- Biometric -->
     <string name="biometric_title">Authentification requise</string>
     <string name="biometric_subtitle">Veuillez vous authentifier pour accéder à l''application.</string>
     <string name="settings_biometric_enable">Activer la biométrie</string>
+
+    <!-- Profile -->
+    <string name="profile_section_checkin">Pointage</string>
+    <string name="profile_scan_sound">Son au pointage</string>
+    <string name="profile_section_appearance">Apparence</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="theme_system">Auto</string>
+    <string name="profile_scan_sound_hint">Un bip différent pour enregistré, déjà présent et refusé</string>
 </resources>

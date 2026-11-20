@@ -6,6 +6,7 @@ import com.kevin.icc.domain.model.ApiError
 import com.kevin.icc.domain.model.IccApiException
 import com.kevin.icc.domain.model.ScanResult
 import io.github.aakira.napier.Napier
+import com.kevin.icc.core.util.currentTimeLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,7 +35,9 @@ data class PendingScan(val token: String, val serviceId: Int)
 class ScanQueue(
     private val attendance: AttendanceRepository,
     private val connectivity: ConnectivityObserver,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /** Wall-clock "HH:mm" of a send attempt; injectable for tests. */
+    private val clock: () -> String = ::currentTimeLabel
 ) {
     private val mutex = Mutex()
     /** Serialises replays (auto replay on reconnect vs. a manual one) so no scan is sent twice. */
@@ -44,6 +47,14 @@ class ScanQueue(
 
     /** Network state as the queue sees it: offline scans are kept and replayed when it turns true. */
     val isOnline: StateFlow<Boolean> = connectivity.isConnected
+
+    private val _replaying = MutableStateFlow(false)
+    /** True while queued scans are being sent. */
+    val replaying: StateFlow<Boolean> = _replaying.asStateFlow()
+
+    private val _lastAttempt = MutableStateFlow<String?>(null)
+    /** "HH:mm" of the last attempt to send the queued scans, null before the first one. */
+    val lastAttempt: StateFlow<String?> = _lastAttempt.asStateFlow()
 
     init {
         // Automatic replay when connection is restored
@@ -88,6 +99,16 @@ class ScanQueue(
      * scan is kept and the replay stops until the user is signed in again.
      */
     suspend fun replay() = replayMutex.withLock {
+        _replaying.value = true
+        _lastAttempt.value = clock()
+        try {
+            replayPending()
+        } finally {
+            _replaying.value = false
+        }
+    }
+
+    private suspend fun replayPending() {
         val snapshot = mutex.withLock { _pending.value }
         val handled = mutableListOf<PendingScan>()
         for (scan in snapshot) {

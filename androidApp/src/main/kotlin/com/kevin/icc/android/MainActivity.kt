@@ -25,10 +25,13 @@ class MainActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Leave the launch theme (logo on the login background) for the regular one.
+        setTheme(R.style.Theme_IccMobile)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AndroidContextProvider.initialize(this)
         AppBuildConfig.isDevEnvironment = BuildConfig.FLAVOR == "dev"
+        AppBuildConfig.versionName = BuildConfig.VERSION_NAME
         initLogger()
 
         // Bridge suspend permission requests (e.g. driver GPS) to the system prompt.
