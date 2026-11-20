@@ -73,6 +73,12 @@
     <string name="attendance_mode_manual">Manuel</string>
     <string name="attendance_mode_child">Enfant</string>
     <string name="attendance_mode_pending">En attente d'envoi</string>
+    <string name="attendance_guest_save_next">Enregistrer et suivant</string>
+    <string name="attendance_guest_done">Terminé</string>
+    <plurals name="attendance_guests_added">
+        <item quantity="one">%1$d invité ajouté</item>
+        <item quantity="other">%1$d invités ajoutés</item>
+    </plurals>
     <string name="attendance_next_service">Prochain culte</string>
     <string name="attendance_scan_action">Scanner</string>
     <string name="attendance_details_action">Détails</string>

@@ -95,6 +95,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
 import com.kevin.icc.ui.components.AnimatedNumber
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 
 private val Dim = Color(0xFF8E8E93)
 
@@ -248,7 +250,7 @@ fun CheckInScreen(
     }
 
     if (showGuest) GuestSheet(onDismiss = { showGuest = false }) { fn, ln, g, fv ->
-        viewModel.checkInGuest(fn, ln, g, fv); showGuest = false
+        viewModel.checkInGuest(fn, ln, g, fv)
     }
     if (showRecent) RecentSheet(state.recent, onDismiss = { showRecent = false })
     if (showManual) ManualSheet(
@@ -482,67 +484,101 @@ private fun RecentRow(entry: RecentCheckIn) {
     }
 }
 
+/**
+ * Guest check-in. "Enregistrer et suivant" saves and clears the form without closing it, so a
+ * family of visitors goes through in a row; the buttons stay above the keyboard.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, Boolean) -> Unit) {
-    val sheet = rememberModalBottomSheetState()
+    // Fully open from the start, so the save buttons are on screen without dragging the sheet up.
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var firstname by remember { mutableStateOf("") }
     var lastname by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf<Gender?>(null) }
     var firstVisit by remember { mutableStateOf(false) }
-    
+    var added by remember { mutableStateOf(0) }
+
     val focusManager = LocalFocusManager.current
+    val firstField = remember { FocusRequester() }
+
+    fun save() = onSave(firstname, lastname, gender, firstVisit)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(bottom = 16.dp)
         ) {
-            Text("Enregistrer un invité", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Prénom et nom optionnels", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            
-            OutlinedTextField(
-                value = firstname, 
-                onValueChange = { firstname = it }, 
-                label = { Text("Prénom (optionnel)") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
-            )
-            
-            OutlinedTextField(
-                value = lastname, 
-                onValueChange = { lastname = it }, 
-                label = { Text("Nom (optionnel)") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                com.kevin.icc.ui.components.IconOptionCard("♂", "Homme", gender == Gender.Male, { gender = Gender.Male }, Modifier.weight(1f))
-                com.kevin.icc.ui.components.IconOptionCard("♀", "Femme", gender == Gender.Female, { gender = Gender.Female }, Modifier.weight(1f))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(firstVisit, { firstVisit = it })
-                Text("⭐ Première visite")
+            // Only the form scrolls: the action buttons below stay visible right above the keyboard.
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Enregistrer un invité", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Prénom et nom optionnels", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                if (added > 0) {
+                    Text(
+                        pluralStringResource(Res.plurals.attendance_guests_added, added, added),
+                        color = Color(0xFF1E7A46),
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
+
+                OutlinedTextField(
+                    value = firstname,
+                    onValueChange = { firstname = it },
+                    label = { Text("Prénom (optionnel)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().focusRequester(firstField),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
+                )
+
+                OutlinedTextField(
+                    value = lastname,
+                    onValueChange = { lastname = it },
+                    label = { Text("Nom (optionnel)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.kevin.icc.ui.components.IconOptionCard("♂", "Homme", gender == Gender.Male, { gender = Gender.Male }, Modifier.weight(1f))
+                    com.kevin.icc.ui.components.IconOptionCard("♀", "Femme", gender == Gender.Female, { gender = Gender.Female }, Modifier.weight(1f))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(firstVisit, { firstVisit = it })
+                    Text("⭐ Première visite")
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.action_cancel)) }
+                OutlinedButton(
+                    onClick = {
+                        save()
+                        added += 1
+                        firstname = ""; lastname = ""; gender = null; firstVisit = false
+                        firstField.requestFocus()
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text(stringResource(Res.string.attendance_guest_save_next), textAlign = TextAlign.Center) }
                 Button(
-                    onClick = { onSave(firstname, lastname, gender, firstVisit) },
+                    onClick = { save(); onDismiss() },
                     colors = ButtonDefaults.buttonColors(containerColor = IccColors.Blue),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) { Text(stringResource(Res.string.action_save)) }
             }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
+            ) { Text(stringResource(if (added > 0) Res.string.attendance_guest_done else Res.string.action_cancel)) }
         }
     }
 }
