@@ -6,7 +6,7 @@
     <string name="login_username_label">Identifiant / Email</string>
     <string name="login_password_label">Mot de passe</string>
     <string name="login_button">Se connecter</string>
-    <string name="login_error_invalid_email">Format d''email invalide</string>
+    <string name="login_error_invalid_email">Format d'email invalide</string>
     <string name="login_forgot_password">Mot de passe oublié ?</string>
     <string name="login_forgot_title">Mot de passe oublié</string>
     <string name="login_forgot_message">Demandez au responsable de votre département de réinitialiser votre mot de passe. Une fois connecté, vous pourrez le changer depuis votre profil.</string>
@@ -124,7 +124,7 @@
 
     <!-- Biometric -->
     <string name="biometric_title">Authentification requise</string>
-    <string name="biometric_subtitle">Veuillez vous authentifier pour accéder à l''application.</string>
+    <string name="biometric_subtitle">Veuillez vous authentifier pour accéder à l'application.</string>
     <string name="settings_biometric_enable">Activer la biométrie</string>
 
     <!-- Profile -->
