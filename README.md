@@ -51,7 +51,7 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
 
 - Auth login → `/me` → session chiffrée persistée ; refresh **rotatif** via le plugin Ktor Auth ; session silencieuse au démarrage.
 - Navigation **pilotée par les capabilities** (onglets Navette / Conduire / Supervision / Affluence).
-- **Mode Offline & Robustesse** : File d'attente (`ScanQueue`) pour les scans QR. Les scans échoués sur réseau instable sont mis en file, gardés sur le téléphone même si l'app est fermée (`PendingScanStore`), et rejoués automatiquement dès que la connexion revient. Un scan refusé au rejeu est signalé « Refusé à l'envoi » dans « Derniers pointages ».
+- **Mode Offline & Robustesse** : File d'attente (`ScanQueue`) pour les scans QR. Les scans échoués sur réseau instable sont mis en file, gardés sur le téléphone même si l'app est fermée (`PendingScanStore`), et rejoués automatiquement dès que la connexion revient. Au rejeu, « Derniers pointages » signale un scan refusé par « Refusé à l'envoi » et un scan que le serveur trouve déjà enregistré (409) par « Déjà présent ».
 - **Monitoring Live (Dashboard)** : Écran dédié (retiré de Stats en août 2026, code conservé mais non accessible) avec design sombre, agrégation en temps réel des arrivées du jour, compteurs animés et jauges de remplissage par culte.
 - **Affluence & Check-in** : 
     - Scan QR rapide.

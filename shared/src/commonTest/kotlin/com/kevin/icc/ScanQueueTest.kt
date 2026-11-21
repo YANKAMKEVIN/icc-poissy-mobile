@@ -81,13 +81,15 @@ class ScanQueueTest {
         var failKind: ApiError.Kind? = null
         val offlineTokens = mutableSetOf<String>()
         val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+        /** Badges the server answers with a 200 "already" status. */
+        val alreadyTokens = mutableSetOf<String>()
 
         override suspend fun scan(token: String, serviceId: Int): ScanResult {
             gates[token]?.await()
             if (token in offlineTokens) throw IccApiException(ApiError(null, "No net", ApiError.Kind.Network))
             failKind?.let { throw IccApiException(ApiError(null, "fail", it)) }
             sent += token
-            return ScanResult(status = "ok", user = "Test")
+            return ScanResult(status = if (token in alreadyTokens) "already" else "ok", user = "Test")
         }
     }
 
@@ -192,6 +194,37 @@ class ScanQueueTest {
         queue.replay()
         testScheduler.runCurrent()
         assertEquals(listOf("unknown"), rejected)
+        assertEquals(0, queue.pending.value.size)
+    }
+
+    @Test
+    fun aScanAlreadyPresentOnReplayIsReportedAsSuch() = runTest {
+        val repo = ScriptedAttendanceRepo()
+        val queue = ScanQueue(repo, FakeConnectivity().apply { isConnected.value = false }, backgroundScope)
+        val already = mutableListOf<String>()
+        val rejected = mutableListOf<String>()
+        backgroundScope.launch { queue.alreadyPresent.collect { already += it.token } }
+        backgroundScope.launch { queue.rejected.collect { rejected += it.token } }
+        testScheduler.runCurrent()
+
+        // 409 on replay.
+        repo.failKind = ApiError.Kind.Network
+        queue.submit("conflict", 1)
+        repo.failKind = ApiError.Kind.Conflict
+        queue.replay()
+        testScheduler.runCurrent()
+        assertEquals(listOf("conflict"), already)
+
+        // 200 with an "already" status on replay; a plain success is not reported.
+        repo.failKind = ApiError.Kind.Network
+        queue.submit("again", 1)
+        queue.submit("fresh", 1)
+        repo.failKind = null
+        repo.alreadyTokens += "again"
+        queue.replay()
+        testScheduler.runCurrent()
+        assertEquals(listOf("conflict", "again"), already)
+        assertEquals(emptyList(), rejected)
         assertEquals(0, queue.pending.value.size)
     }
 }

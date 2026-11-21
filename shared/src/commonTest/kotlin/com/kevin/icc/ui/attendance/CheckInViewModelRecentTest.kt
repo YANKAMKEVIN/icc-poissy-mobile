@@ -147,6 +147,29 @@ class CheckInViewModelRecentTest {
     }
 
     @Test
+    fun anOfflineScanAlreadyPresentWhenSentIsMarkedAlreadyPresent() = runTest(dispatcher) {
+        val repo = FakeRepo().apply { answer = { throw IccApiException(ApiError(null, "offline", ApiError.Kind.Network)) } }
+        val connectivity = FakeConnectivity(false)
+        val vm = viewModel(repo, connectivity)
+        vm.onBadgeScanned("twice")
+        vm.onBadgeScanned("new")
+        runCurrent()
+
+        repo.byToken = { token ->
+            if (token == "twice") throw IccApiException(ApiError(null, "already", ApiError.Kind.Conflict))
+            ScanResult(status = "ok")
+        }
+        connectivity.isConnected.value = true
+        runCurrent()
+
+        // Newest first: "new" then "twice".
+        val recent = vm.state.value.recent
+        assertEquals(listOf(false, true), recent.map { it.alreadyPresent })
+        assertEquals(listOf(false, false), recent.map { it.rejected })
+        assertEquals(listOf(false, false), recent.map { it.pending })
+    }
+
+    @Test
     fun anUndoneChildLeavesTheList() = runTest(dispatcher) {
         val vm = viewModel(FakeRepo())
         vm.checkInChild()

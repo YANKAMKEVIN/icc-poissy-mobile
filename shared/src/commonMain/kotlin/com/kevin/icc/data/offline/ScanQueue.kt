@@ -111,6 +111,13 @@ class ScanQueue(
      */
     val rejected: SharedFlow<PendingScan> = _rejected.asSharedFlow()
 
+    private val _alreadyPresent = MutableSharedFlow<PendingScan>(extraBufferCapacity = 64)
+    /**
+     * Queued scans the server answered "already present" when they were replayed (a 409, or an
+     * "already" status): the person is checked in, but not by this scan.
+     */
+    val alreadyPresent: SharedFlow<PendingScan> = _alreadyPresent.asSharedFlow()
+
     init {
         // Automatic replay when connection is restored
         scope.launch {
@@ -169,8 +176,9 @@ class ScanQueue(
         val handled = mutableListOf<PendingScan>()
         for (scan in snapshot) {
             try {
-                attendance.scan(scan.token, scan.serviceId)
+                val result = attendance.scan(scan.token, scan.serviceId)
                 handled += scan
+                if (result.alreadyPresent) _alreadyPresent.tryEmit(scan)
             } catch (e: IccApiException) {
                 when (e.error.kind) {
                     ApiError.Kind.Network -> Unit // still offline, keep for next round
@@ -182,7 +190,8 @@ class ScanQueue(
                         Napier.w("Dropping unreplayable scan: ${e.error.message}", tag = "ScanQueue")
                         handled += scan
                         // A 409 means the person is already checked in: present, not refused.
-                        if (e.error.kind != ApiError.Kind.Conflict) _rejected.tryEmit(scan)
+                        if (e.error.kind == ApiError.Kind.Conflict) _alreadyPresent.tryEmit(scan)
+                        else _rejected.tryEmit(scan)
                     }
                 }
             }
