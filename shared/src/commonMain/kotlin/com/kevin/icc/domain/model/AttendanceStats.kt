@@ -41,13 +41,6 @@ fun computeWeekSummary(weekServices: List<Service>, counts: Map<Int, Int>): Week
     )
 }
 
-/** Cultes of the most recent Sunday (for the live monitoring day view); falls back to the latest week. */
-fun latestSundayCultes(services: List<Service>): List<Service> {
-    val latest = groupServicesByWeek(services).firstOrNull()?.services.orEmpty()
-    val sundays = latest.filter { isSunday(it.date) }
-    return (if (sundays.isNotEmpty()) sundays else latest).sortedBy { it.time ?: "" }
-}
-
 private fun isSunday(dateIso: String): Boolean =
     runCatching { LocalDate.parse(dateIso).dayOfWeek.isoDayNumber == 7 }.getOrDefault(false)
 

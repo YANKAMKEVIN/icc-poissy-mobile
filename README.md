@@ -8,7 +8,7 @@ Application des serviteurs ICC Poissy en **Kotlin Multiplatform + Compose Multip
 |---|---|
 | `:shared:compileCommonMainKotlinMetadata` | ✅ compile |
 | `:androidApp:assembleDebug` (APK) | ✅ build (`androidApp-debug.apk`) |
-| `:shared:testAndroidHostTest` | ✅ 83 tests verts (novembre 2026) |
+| `:shared:testAndroidHostTest` | ✅ 85 tests verts (novembre 2026) |
 | `:shared:compileKotlinIosSimulatorArm64` | ✅ compile |
 
 ```bash
@@ -52,7 +52,6 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
 - Auth login → `/me` → session chiffrée persistée ; refresh **rotatif** via le plugin Ktor Auth ; session silencieuse au démarrage.
 - Navigation **pilotée par les capabilities** (onglets Navette / Conduire / Supervision / Affluence).
 - **Mode Offline & Robustesse** : File d'attente (`ScanQueue`) pour les scans QR. Les scans échoués sur réseau instable sont mis en file, gardés sur le téléphone même si l'app est fermée (`PendingScanStore`), et rejoués automatiquement dès que la connexion revient. Au rejeu, « Derniers pointages » signale un scan refusé par « Refusé à l'envoi » et un scan que le serveur trouve déjà enregistré (409) par « Déjà présent ».
-- **Monitoring Live (Dashboard)** : Écran dédié (retiré de Stats en août 2026, code conservé mais non accessible) avec design sombre, agrégation en temps réel des arrivées du jour, compteurs animés et jauges de remplissage par culte.
 - **Affluence & Check-in** : 
     - Scan QR rapide.
     - Recherche et pointage manuel des membres.
@@ -75,7 +74,6 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
 - **Gestion affluence (link/delete)** — **bloqué côté API** : les méthodes repo existent, mais aucune route ne liste les présences avec leur `id`. **À remonter au back** : besoin d'un `GET /attendance/{serviceId}/list` renvoyant les présences + id pour alimenter l'UI de gestion.
 - **Firebase/Crashlytics** volontairement non inclus (pas de `google-services.json`).
 - Les impls natives iOS (QR/GPS/Keychain) sont **compile-vérifiées** mais pas exécutées sur device iOS (pas de Xcode ici) — à tester sur un Mac avec simulateur/device.
-- `MonitoringLiveScreen` n'est plus appelé depuis le retrait de la section « Monitoring live » des Stats : à rebrancher ou à supprimer.
 - Avertissement Android « pages 16 Ko » sur les libs natives ML Kit/CameraX (informatif) : pour le release, viser des versions alignées 16 Ko.
 
 ## Screenshots

@@ -27,7 +27,6 @@ import com.kevin.icc.data.repository.AttendanceRepository
 import com.kevin.icc.data.repository.AuthRepository
 import com.kevin.icc.data.repository.NavetteRepository
 import com.kevin.icc.ui.attendance.CheckInViewModel
-import com.kevin.icc.ui.attendance.MonitoringLiveViewModel
 import com.kevin.icc.ui.attendance.MonitoringViewModel
 import com.kevin.icc.ui.attendance.ServicesViewModel
 import com.kevin.icc.ui.attendance.StatsViewModel
@@ -78,7 +77,6 @@ val appModule: Module = module {
     viewModel { AdminShuttlesViewModel(get()) }
     viewModel { ServicesViewModel(get()) }
     viewModel { StatsViewModel(get()) }
-    viewModel { MonitoringLiveViewModel(get()) }
     viewModel { (services: List<com.kevin.icc.domain.model.Service>) -> WeekSummaryViewModel(services, get()) }
     viewModel { (serviceId: Int) -> CheckInViewModel(serviceId, get(), get(), get(), get()) }
     viewModel { (serviceId: Int) -> MonitoringViewModel(serviceId, get()) }

@@ -98,23 +98,6 @@
         <item quantity="other">%1$d cultes</item>
     </plurals>
     <string name="monitoring_first_visits">Premières visites</string>
-    <plurals name="live_adults">
-        <item quantity="one">%1$d adulte</item>
-        <item quantity="other">%1$d adultes</item>
-    </plurals>
-    <plurals name="live_children">
-        <item quantity="one">%1$d enfant</item>
-        <item quantity="other">%1$d enfants</item>
-    </plurals>
-    <string name="live_first_visit_sub">première visite</string>
-    <plurals name="live_recent_arrivals">
-        <item quantity="one">%1$d arrivée en 10 min</item>
-        <item quantity="other">%1$d arrivées en 10 min</item>
-    </plurals>
-    <plurals name="live_first_visits">
-        <item quantity="one">%1$d première visite</item>
-        <item quantity="other">%1$d premières visites</item>
-    </plurals>
 
     <!-- Driver -->
     <string name="driver_eta_label">Arrivée estimée</string>
