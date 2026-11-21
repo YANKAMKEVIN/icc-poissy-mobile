@@ -40,7 +40,7 @@ fun BarChart(
     val max = maxValue.coerceAtLeast(1)
     val peakIndex = data.indexOfFirst { it.value == maxValue }
     val barColor = MaterialTheme.colorScheme.primary
-    val peakColor = com.kevin.icc.ui.theme.IccColors.Navy
+    val peakColor = com.kevin.icc.ui.theme.statusPalette.chartAccent
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
 
     var played by remember { mutableStateOf(false) }

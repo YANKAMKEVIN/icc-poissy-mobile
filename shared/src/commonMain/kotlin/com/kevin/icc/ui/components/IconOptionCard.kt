@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kevin.icc.ui.theme.IccColors
 
 enum class SelectedStyle { Navy, Blue }
 
@@ -47,15 +46,16 @@ fun IconOptionCard(
     iconContent: (@Composable (Color) -> Unit)? = null
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val palette = com.kevin.icc.ui.theme.statusPalette
     val bg: Color
     val fg: Color
     val border: BorderStroke?
     when {
         selected && selectedStyle == SelectedStyle.Navy -> {
-            bg = IccColors.Navy; fg = IccColors.OnNavy; border = null
+            bg = palette.selectedBg; fg = palette.selectedFg; border = null
         }
         selected -> {
-            bg = IccColors.BlueSoft; fg = IccColors.Blue; border = BorderStroke(2.dp, IccColors.Blue)
+            bg = palette.softSelectedBg; fg = palette.softSelectedFg; border = BorderStroke(2.dp, palette.softSelectedFg)
         }
         else -> {
             bg = MaterialTheme.colorScheme.surface; fg = MaterialTheme.colorScheme.onSurface

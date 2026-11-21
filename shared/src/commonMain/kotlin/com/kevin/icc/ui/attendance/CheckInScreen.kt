@@ -437,6 +437,9 @@ private fun RecentRow(entry: RecentCheckIn) {
         }
     )
     val (label, color) = when {
+        entry.rejected -> stringResource(Res.string.attendance_mode_rejected) to MaterialTheme.colorScheme.error
+        // Present all the same: same blue as a recorded QR scan.
+        entry.alreadyPresent -> stringResource(Res.string.attendance_mode_already_present) to IccColors.Blue
         entry.pending -> stringResource(Res.string.attendance_mode_pending) to Color(0xFFB7791F)
         else -> when (entry.mode) {
             CheckInMode.Qr -> stringResource(Res.string.attendance_mode_qr) to IccColors.Blue
@@ -501,7 +504,7 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
                 if (added > 0) {
                     Text(
                         pluralStringResource(Res.plurals.attendance_guests_added, added, added),
-                        color = Color(0xFF1E7A46),
+                        color = com.kevin.icc.ui.theme.statusPalette.successFg,
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }

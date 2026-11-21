@@ -6,6 +6,7 @@ import com.kevin.icc.core.platform.HapticFeedback
 import com.kevin.icc.core.platform.ScanSounds
 import com.kevin.icc.core.util.currentTimeLabel
 import com.kevin.icc.data.api.userMessage
+import com.kevin.icc.data.offline.PendingScan
 import com.kevin.icc.data.offline.ScanOutcome
 import com.kevin.icc.data.offline.ScanQueue
 import com.kevin.icc.data.repository.AttendanceRepository
@@ -45,7 +46,11 @@ data class RecentCheckIn(
     val time: String,
     val mode: CheckInMode,
     val pending: Boolean = false,
-    internal val token: String? = null
+    internal val token: String? = null,
+    /** A queued scan the server refused when it was finally sent: it was not recorded. */
+    val rejected: Boolean = false,
+    /** A queued scan the server answered "already present" when it was finally sent (409). */
+    val alreadyPresent: Boolean = false
 )
 
 data class CheckInUiState(
@@ -92,9 +97,27 @@ class CheckInViewModel(
     private var nextRecentId = 0L
     private fun displayed() = serverCount + pendingChild
 
+    /** Updates the "Derniers pointages" line of a queued scan the replay has just settled. */
+    private fun markReplayed(scan: PendingScan, change: (RecentCheckIn) -> RecentCheckIn) {
+        if (scan.serviceId != serviceId) return
+        _state.update { s ->
+            // The oldest line of that badge still waiting (or just released) is the one replayed.
+            val target = s.recent.lastOrNull { it.token == scan.token && !it.rejected && !it.alreadyPresent }
+            s.copy(recent = s.recent.map { r -> if (r === target) change(r) else r })
+        }
+    }
+
     init {
         viewModelScope.launch {
             scanQueue.isOnline.collect { online -> _state.update { it.copy(isOffline = !online) } }
+        }
+        // A queued scan refused on replay is marked as such, instead of passing for a recorded "QR";
+        // one that comes back "already present" says so too.
+        viewModelScope.launch {
+            scanQueue.rejected.collect { scan -> markReplayed(scan) { it.copy(pending = false, rejected = true) } }
+        }
+        viewModelScope.launch {
+            scanQueue.alreadyPresent.collect { scan -> markReplayed(scan) { it.copy(pending = false, alreadyPresent = true) } }
         }
         // The pending-scans badge tracks a local flow — always safe to observe.
         viewModelScope.launch {

@@ -41,7 +41,7 @@ fun AreaChart(
     val line = MaterialTheme.colorScheme.primary
     val fillTop = line.copy(alpha = 0.32f)
     val fillBottom = line.copy(alpha = 0.02f)
-    val dotColor = com.kevin.icc.ui.theme.IccColors.Navy
+    val dotColor = com.kevin.icc.ui.theme.statusPalette.chartAccent
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
     val haloColor = MaterialTheme.colorScheme.surface
 

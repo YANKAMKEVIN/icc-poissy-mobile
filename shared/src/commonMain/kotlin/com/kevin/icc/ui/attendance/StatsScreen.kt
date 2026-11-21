@@ -121,7 +121,7 @@ private fun StatsContent(stats: AttendanceStatsResponse) {
                 value = stats.uniqueAttendees?.toString() ?: "—",
                 label = "Participants uniques",
                 hint = "sur la période",
-                accent = IccColors.Navy,
+                accent = com.kevin.icc.ui.theme.statusPalette.chartAccent,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }

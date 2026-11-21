@@ -8,7 +8,7 @@ Application des serviteurs ICC Poissy en **Kotlin Multiplatform + Compose Multip
 |---|---|
 | `:shared:compileCommonMainKotlinMetadata` | ✅ compile |
 | `:androidApp:assembleDebug` (APK) | ✅ build (`androidApp-debug.apk`) |
-| `:shared:testAndroidHostTest` | ✅ 12/12 tests verts |
+| `:shared:testAndroidHostTest` | ✅ 85 tests verts (novembre 2026) |
 | `:shared:compileKotlinIosSimulatorArm64` | ✅ compile |
 
 ```bash
@@ -51,13 +51,12 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
 
 - Auth login → `/me` → session chiffrée persistée ; refresh **rotatif** via le plugin Ktor Auth ; session silencieuse au démarrage.
 - Navigation **pilotée par les capabilities** (onglets Navette / Conduire / Supervision / Affluence).
-- **Mode Offline & Robustesse** : File d'attente (`ScanQueue`) pour les scans QR. Les scans échoués sur réseau instable sont mis en cache et rejoués automatiquement dès que la connexion revient.
-- **Monitoring Live (Dashboard)** : Écran dédié (via Stats) avec design sombre, agrégation en temps réel des arrivées du jour, compteurs animés et jauges de remplissage par culte.
+- **Mode Offline & Robustesse** : File d'attente (`ScanQueue`) pour les scans QR. Les scans échoués sur réseau instable sont mis en file, gardés sur le téléphone même si l'app est fermée (`PendingScanStore`), et rejoués automatiquement dès que la connexion revient. Au rejeu, « Derniers pointages » signale un scan refusé par « Refusé à l'envoi » et un scan que le serveur trouve déjà enregistré (409) par « Déjà présent ».
 - **Affluence & Check-in** : 
     - Scan QR rapide.
     - Recherche et pointage manuel des membres.
     - Quick-add -12 ans avec **fenêtre d'annulation (Undo)** de 4 secondes avant envoi au serveur.
-- **Sécurité** : Authentification biométrique (Empreinte / FaceID) avec fallback PIN/Schéma système pour sécuriser l''accès à la session.
+- **Sécurité** : Authentification biométrique (Empreinte / FaceID) avec fallback PIN/Schéma système pour sécuriser l'accès à la session.
 - Navette passager (feed temps réel avec calcul de distance haversine), conducteur (émission GPS via pont de permission natif), supervision admin (santé de la flotte).
 - UI adaptative : Navigation Material 3 standard sur Android et barre d'onglets **"Liquid Glass"** (UIKitView + Blur) sur iOS.
 - Gestion des **deux formats d'erreur** (401 à plat vs enveloppé).

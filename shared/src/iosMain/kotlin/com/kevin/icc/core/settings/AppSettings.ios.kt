@@ -23,6 +23,12 @@ private class IosAppSettings : AppSettings {
     override fun setThemeMode(mode: ThemeMode) {
         defaults.setObject(mode.key, "theme_mode")
     }
+
+    override fun pendingScans(): String? = defaults.stringForKey("pending_scans")
+
+    override fun setPendingScans(json: String?) {
+        if (json == null) defaults.removeObjectForKey("pending_scans") else defaults.setObject(json, "pending_scans")
+    }
 }
 
 actual fun createAppSettings(): AppSettings = IosAppSettings()

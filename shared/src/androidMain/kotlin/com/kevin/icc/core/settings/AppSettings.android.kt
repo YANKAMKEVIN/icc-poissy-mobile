@@ -26,6 +26,13 @@ private class AndroidAppSettings : AppSettings {
     override fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString("theme_mode", mode.key).apply()
     }
+
+    override fun pendingScans(): String? = prefs.getString("pending_scans", null)
+
+    override fun setPendingScans(json: String?) {
+        // commit(): a check-in kept offline must survive the app being killed right after the scan.
+        prefs.edit().apply { if (json == null) remove("pending_scans") else putString("pending_scans", json) }.commit()
+    }
 }
 
 actual fun createAppSettings(): AppSettings = AndroidAppSettings()

@@ -217,7 +217,7 @@ private fun SummaryCell(label: String, value: String, modifier: Modifier = Modif
 @Composable
 private fun DetailedChart(data: List<BarDatum>, kind: ChartKind, valueSuffix: String, accent: Color) {
     val measurer = rememberTextMeasurer()
-    val peakColor = com.kevin.icc.ui.theme.IccColors.Navy
+    val peakColor = com.kevin.icc.ui.theme.statusPalette.chartAccent
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
     val axisTextColor = MaterialTheme.colorScheme.onSurfaceVariant
     val valueTextColor = MaterialTheme.colorScheme.onSurface
