@@ -47,7 +47,9 @@ class CheckInViewModelRecentTest {
         IccRemoteDataSource(HttpClient(MockEngine { respond("", HttpStatusCode.InternalServerError) }), GlobalErrorBus())
     ) {
         var answer: () -> ScanResult = { ScanResult(status = "ok", user = "Jean") }
-        override suspend fun scan(token: String, serviceId: Int): ScanResult = answer()
+        /** Per-badge answer; when set it wins over [answer]. */
+        var byToken: ((String) -> ScanResult)? = null
+        override suspend fun scan(token: String, serviceId: Int): ScanResult = byToken?.invoke(token) ?: answer()
         override suspend fun checkInMember(userId: Int, serviceId: Int) = ScanResult(status = "ok")
         override suspend fun checkInChild(serviceId: Int) = ScanResult(status = "ok")
     }
@@ -103,6 +105,45 @@ class CheckInViewModelRecentTest {
         connectivity.isConnected.value = true
         runCurrent()
         assertEquals(listOf(false), vm.state.value.recent.map { it.pending })
+    }
+
+    @Test
+    fun anOfflineScanRefusedWhenSentIsMarkedRefusedNotQr() = runTest(dispatcher) {
+        val repo = FakeRepo().apply { answer = { throw IccApiException(ApiError(null, "offline", ApiError.Kind.Network)) } }
+        val connectivity = FakeConnectivity(false)
+        val vm = viewModel(repo, connectivity)
+        vm.onBadgeScanned("a")
+        vm.onBadgeScanned("b")
+        runCurrent()
+
+        repo.answer = { throw IccApiException(ApiError(null, "unknown badge", ApiError.Kind.NotFound)) }
+        connectivity.isConnected.value = true
+        runCurrent()
+
+        val recent = vm.state.value.recent
+        assertEquals(listOf(false, false), recent.map { it.pending })
+        assertEquals(listOf(true, true), recent.map { it.rejected })
+    }
+
+    @Test
+    fun onlyTheRefusedOneOfTwoQueuedScansIsMarked() = runTest(dispatcher) {
+        val repo = FakeRepo().apply { answer = { throw IccApiException(ApiError(null, "offline", ApiError.Kind.Network)) } }
+        val connectivity = FakeConnectivity(false)
+        val vm = viewModel(repo, connectivity)
+        vm.onBadgeScanned("good")
+        vm.onBadgeScanned("bad")
+        runCurrent()
+
+        repo.byToken = { token ->
+            if (token == "bad") throw IccApiException(ApiError(null, "unknown badge", ApiError.Kind.NotFound))
+            ScanResult(status = "ok")
+        }
+        connectivity.isConnected.value = true
+        runCurrent()
+
+        // Newest first: "bad" then "good".
+        assertEquals(listOf(true, false), vm.state.value.recent.map { it.rejected })
+        assertEquals(listOf(false, false), vm.state.value.recent.map { it.pending })
     }
 
     @Test

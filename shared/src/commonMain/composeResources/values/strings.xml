@@ -79,6 +79,7 @@
     <string name="attendance_mode_manual">Manuel</string>
     <string name="attendance_mode_child">Enfant</string>
     <string name="attendance_mode_pending">En attente d'envoi</string>
+    <string name="attendance_mode_rejected">Refusé à l'envoi</string>
     <string name="attendance_guest_save_next">Enregistrer et suivant</string>
     <string name="attendance_guest_done">Terminé</string>
     <plurals name="attendance_guests_added">

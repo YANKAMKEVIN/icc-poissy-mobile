@@ -10,8 +10,11 @@ import com.kevin.icc.core.util.currentTimeLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -55,6 +58,14 @@ class ScanQueue(
     private val _lastAttempt = MutableStateFlow<String?>(null)
     /** "HH:mm" of the last attempt to send the queued scans, null before the first one. */
     val lastAttempt: StateFlow<String?> = _lastAttempt.asStateFlow()
+
+    private val _rejected = MutableSharedFlow<PendingScan>(extraBufferCapacity = 64)
+    /**
+     * Queued scans the server refused for good when they were replayed (unknown badge, closed
+     * service…), a 409 "already present" aside. They leave the queue like sent ones, so this is
+     * the only way to tell them apart.
+     */
+    val rejected: SharedFlow<PendingScan> = _rejected.asSharedFlow()
 
     init {
         // Automatic replay when connection is restored
@@ -125,6 +136,8 @@ class ScanQueue(
                     else -> {
                         Napier.w("Dropping unreplayable scan: ${e.error.message}", tag = "ScanQueue")
                         handled += scan
+                        // A 409 means the person is already checked in: present, not refused.
+                        if (e.error.kind != ApiError.Kind.Conflict) _rejected.tryEmit(scan)
                     }
                 }
             }

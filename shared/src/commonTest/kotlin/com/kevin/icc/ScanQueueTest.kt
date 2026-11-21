@@ -168,4 +168,30 @@ class ScanQueueTest {
         assertEquals(false, queue.replaying.value)
         assertEquals(0, queue.pending.value.size)
     }
+
+    @Test
+    fun aScanRefusedOnReplayIsReportedButNotADuplicate() = runTest {
+        val repo = ScriptedAttendanceRepo()
+        val queue = ScanQueue(repo, FakeConnectivity().apply { isConnected.value = false }, backgroundScope)
+        val rejected = mutableListOf<String>()
+        backgroundScope.launch { queue.rejected.collect { rejected += it.token } }
+        testScheduler.runCurrent()
+
+        repo.failKind = ApiError.Kind.Network
+        queue.submit("unknown", 1)
+        repo.failKind = ApiError.Kind.NotFound
+        queue.replay()
+        testScheduler.runCurrent()
+        assertEquals(listOf("unknown"), rejected)
+        assertEquals(0, queue.pending.value.size)
+
+        // 409: the person is already checked in, which is not a refusal.
+        repo.failKind = ApiError.Kind.Network
+        queue.submit("twice", 1)
+        repo.failKind = ApiError.Kind.Conflict
+        queue.replay()
+        testScheduler.runCurrent()
+        assertEquals(listOf("unknown"), rejected)
+        assertEquals(0, queue.pending.value.size)
+    }
 }

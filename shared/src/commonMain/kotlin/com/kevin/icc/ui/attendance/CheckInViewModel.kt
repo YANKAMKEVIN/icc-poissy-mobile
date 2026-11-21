@@ -45,7 +45,9 @@ data class RecentCheckIn(
     val time: String,
     val mode: CheckInMode,
     val pending: Boolean = false,
-    internal val token: String? = null
+    internal val token: String? = null,
+    /** A queued scan the server refused when it was finally sent: it was not recorded. */
+    val rejected: Boolean = false
 )
 
 data class CheckInUiState(
@@ -95,6 +97,17 @@ class CheckInViewModel(
     init {
         viewModelScope.launch {
             scanQueue.isOnline.collect { online -> _state.update { it.copy(isOffline = !online) } }
+        }
+        // A queued scan refused on replay is marked as such, instead of passing for a recorded "QR".
+        viewModelScope.launch {
+            scanQueue.rejected.collect { scan ->
+                if (scan.serviceId != serviceId) return@collect
+                _state.update { s ->
+                    // The oldest line of that badge still waiting (or just released) is the one replayed.
+                    val target = s.recent.lastOrNull { it.token == scan.token && !it.rejected }
+                    s.copy(recent = s.recent.map { r -> if (r === target) r.copy(pending = false, rejected = true) else r })
+                }
+            }
         }
         // The pending-scans badge tracks a local flow — always safe to observe.
         viewModelScope.launch {

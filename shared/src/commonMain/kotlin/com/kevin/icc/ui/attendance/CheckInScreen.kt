@@ -437,6 +437,7 @@ private fun RecentRow(entry: RecentCheckIn) {
         }
     )
     val (label, color) = when {
+        entry.rejected -> stringResource(Res.string.attendance_mode_rejected) to MaterialTheme.colorScheme.error
         entry.pending -> stringResource(Res.string.attendance_mode_pending) to Color(0xFFB7791F)
         else -> when (entry.mode) {
             CheckInMode.Qr -> stringResource(Res.string.attendance_mode_qr) to IccColors.Blue
