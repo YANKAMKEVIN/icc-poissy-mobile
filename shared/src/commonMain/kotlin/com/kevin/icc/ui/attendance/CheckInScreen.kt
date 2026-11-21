@@ -501,7 +501,7 @@ private fun GuestSheet(onDismiss: () -> Unit, onSave: (String, String, Gender?, 
                 if (added > 0) {
                     Text(
                         pluralStringResource(Res.plurals.attendance_guests_added, added, added),
-                        color = Color(0xFF1E7A46),
+                        color = com.kevin.icc.ui.theme.statusPalette.successFg,
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }

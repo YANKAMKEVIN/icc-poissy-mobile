@@ -33,7 +33,6 @@ import com.kevin.icc.domain.model.ShuttlePhase
 import com.kevin.icc.ui.components.IconOptionCard
 import com.kevin.icc.ui.components.SelectedStyle
 import com.kevin.icc.core.platform.isIOS
-import com.kevin.icc.ui.theme.IccColors
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,6 +55,7 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
 
     // Light tactile feedback when picking options / starting the shuttle (premium feel on the field).
     val haptic = remember { com.kevin.icc.core.platform.createHapticFeedback() }
+    val palette = com.kevin.icc.ui.theme.statusPalette
     
     // Prevent the screen from sleeping while driving
     if (state.active) {
@@ -136,7 +136,7 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
                 OutlinedButton(onClick = viewModel::openSettings) { Text("Activer la localisation") }
             }
         }
-        if (state.awaitingFirstFix) StatusPill("● En attente de la première position GPS…", Color(0xFF0F3D2E), IccColors.Blue)
+        if (state.awaitingFirstFix) StatusPill("● En attente de la première position GPS…", palette.infoPillBg, palette.infoPillFg)
         if (state.noFixWarning) StatusMsg("⚠ Aucune position GPS reçue. Vérifiez la localisation et sortez à l'extérieur.", MaterialTheme.colorScheme.error)
         if (state.error != null) StatusMsg(state.error!!, MaterialTheme.colorScheme.error)
 
@@ -147,18 +147,18 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
         // Live status (ETA) once position is sent
         state.status?.let { status ->
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFE7F4EC)).padding(16.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.successBg).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Check, Color(0xFF1E7A46), sizeDp = 18)
-                    Text("Position envoyée — navette visible par les passagers", color = Color(0xFF1E7A46), style = MaterialTheme.typography.bodyMedium)
+                    com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Check, palette.successFg, sizeDp = 18)
+                    Text("Position envoyée — navette visible par les passagers", color = palette.successFg, style = MaterialTheme.typography.bodyMedium)
                 }
                 status.etaSeconds?.let {
-                    Text(stringResource(Res.string.driver_eta_label), color = Color(0xFF1E7A46), style = MaterialTheme.typography.labelMedium)
-                    Text(formatEtaFr(it), color = Color(0xFF14532D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(Res.string.driver_eta_label), color = palette.successFg, style = MaterialTheme.typography.labelMedium)
+                    Text(formatEtaFr(it), color = palette.successStrong, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 }
-                status.distanceMeters?.let { Text(formatDistanceFr(it), color = Color(0xFF14532D)) }
+                status.distanceMeters?.let { Text(formatDistanceFr(it), color = palette.successStrong) }
             }
         }
 
@@ -167,10 +167,10 @@ fun DriverScreen(viewModel: DriverViewModel = koinViewModel()) {
             Button(
                 onClick = { haptic.success(); viewModel.startService() },
                 enabled = !state.starting,
-                colors = ButtonDefaults.buttonColors(containerColor = IccColors.Navy, contentColor = IccColors.OnNavy),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.selectedBg, contentColor = palette.selectedFg),
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(64.dp)
             ) {
-                com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Play, IccColors.OnNavy, sizeDp = 20)
+                com.kevin.icc.ui.components.AppIcon(com.kevin.icc.ui.components.AppGlyph.Play, palette.selectedFg, sizeDp = 20)
                 Text("Démarrer la navette", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 10.dp))
             }
         } else {

@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.kevin.icc.core.platform.isIOS
-import com.kevin.icc.ui.theme.IccColors
+import com.kevin.icc.ui.theme.statusPalette
 
 /**
  * Primary call-to-action that adapts to the platform:
@@ -29,8 +29,8 @@ fun AdaptivePrimaryButton(
             modifier = modifier,
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = IccColors.Navy,
-                contentColor = IccColors.OnNavy
+                containerColor = statusPalette.selectedBg,
+                contentColor = statusPalette.selectedFg
             ),
             elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
             content = content

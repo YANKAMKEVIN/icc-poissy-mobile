@@ -45,17 +45,18 @@ fun AdminShuttlesScreen(viewModel: AdminShuttlesViewModel = koinViewModel()) {
 @Composable
 private fun ShuttleCard(shuttle: ShuttleStatus) {
     val suspect = shuttle.health?.suspect == true
+    val palette = com.kevin.icc.ui.theme.statusPalette
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = if (suspect) {
-            CardDefaults.cardColors(containerColor = Color(0xFFFDECEA))
+            CardDefaults.cardColors(containerColor = palette.dangerBg)
         } else CardDefaults.cardColors()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 shuttle.driver ?: "Navette ${shuttle.id ?: "?"}",
                 style = MaterialTheme.typography.titleMedium,
-                color = if (suspect) Color(0xFFB3261E) else MaterialTheme.colorScheme.onSurface
+                color = if (suspect) palette.dangerFg else MaterialTheme.colorScheme.onSurface
             )
             Text("Gare ${shuttle.stationId}", style = MaterialTheme.typography.bodyMedium)
             shuttle.etaSeconds?.let { Text("ETA : ${it / 60} min", style = MaterialTheme.typography.bodySmall) }
@@ -70,7 +71,7 @@ private fun ShuttleCard(shuttle: ShuttleStatus) {
                         "⚠ Oubli probable : $reasons" +
                             if (health.shouldAutoStop) " — arrêt auto imminent" else "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFB3261E)
+                        color = palette.dangerFg
                     )
                 }
             }
