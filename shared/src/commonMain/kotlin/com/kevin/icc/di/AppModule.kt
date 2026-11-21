@@ -66,7 +66,7 @@ val appModule: Module = module {
     single { AuthRepository(get(), get()) }
     single { NavetteRepository(get()) }
     single { AttendanceRepository(get()) }
-    single { ScanQueue(get(), get()) }
+    single { ScanQueue(get(), get(), store = com.kevin.icc.data.offline.SettingsPendingScanStore(get())) }
 
     // ViewModels
     viewModel { RootViewModel(get(), get(), get(), get(), get(), get()) }

@@ -1,6 +1,7 @@
 package com.kevin.icc.data.offline
 
 import com.kevin.icc.core.platform.ConnectivityObserver
+import com.kevin.icc.core.settings.AppSettings
 import com.kevin.icc.data.repository.AttendanceRepository
 import com.kevin.icc.domain.model.ApiError
 import com.kevin.icc.domain.model.IccApiException
@@ -21,6 +22,10 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 /** What happened to a submitted scan: answered by the server, or kept for a later replay. */
 sealed interface ScanOutcome {
@@ -29,7 +34,43 @@ sealed interface ScanOutcome {
 }
 
 /** A scan that failed to reach the server and is awaiting replay. */
+@Serializable
 data class PendingScan(val token: String, val serviceId: Int)
+
+/** Keeps the queue across app restarts, so a scan made offline is not lost if the app is killed. */
+interface PendingScanStore {
+    fun load(): List<PendingScan>
+    fun save(scans: List<PendingScan>)
+
+    /** Memory only (tests, previews). */
+    object None : PendingScanStore {
+        override fun load(): List<PendingScan> = emptyList()
+        override fun save(scans: List<PendingScan>) = Unit
+    }
+}
+
+/** [PendingScanStore] as JSON in the app settings; unreadable content is treated as an empty queue. */
+class SettingsPendingScanStore(private val settings: AppSettings) : PendingScanStore {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val serializer = ListSerializer(PendingScan.serializer())
+
+    override fun load(): List<PendingScan> {
+        val raw = settings.pendingScans() ?: return emptyList()
+        return try {
+            json.decodeFromString(serializer, raw)
+        } catch (e: SerializationException) {
+            Napier.w("Unreadable pending scans dropped", e, tag = "ScanQueue")
+            emptyList()
+        } catch (e: IllegalArgumentException) {
+            Napier.w("Unreadable pending scans dropped", e, tag = "ScanQueue")
+            emptyList()
+        }
+    }
+
+    override fun save(scans: List<PendingScan>) {
+        settings.setPendingScans(if (scans.isEmpty()) null else json.encodeToString(serializer, scans))
+    }
+}
 
 /**
  * Buffers badge scans that fail on a flaky network and replays them when connectivity returns,
@@ -39,13 +80,16 @@ class ScanQueue(
     private val attendance: AttendanceRepository,
     private val connectivity: ConnectivityObserver,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /** Where the queue survives an app restart; memory only by default. */
+    private val store: PendingScanStore = PendingScanStore.None,
     /** Wall-clock "HH:mm" of a send attempt; injectable for tests. */
     private val clock: () -> String = ::currentTimeLabel
 ) {
     private val mutex = Mutex()
     /** Serialises replays (auto replay on reconnect vs. a manual one) so no scan is sent twice. */
     private val replayMutex = Mutex()
-    private val _pending = MutableStateFlow<List<PendingScan>>(emptyList())
+    // Scans left by a previous run are replayed as soon as the network is there (see init).
+    private val _pending = MutableStateFlow(store.load())
     val pending: StateFlow<List<PendingScan>> = _pending.asStateFlow()
 
     /** Network state as the queue sees it: offline scans are kept and replayed when it turns true. */
@@ -100,6 +144,7 @@ class ScanQueue(
 
     private suspend fun enqueue(scan: PendingScan) = mutex.withLock {
         _pending.value = _pending.value + scan
+        store.save(_pending.value)
     }
 
     /**
@@ -145,6 +190,7 @@ class ScanQueue(
         mutex.withLock {
             // Identity-based so a duplicate scan enqueued meanwhile is not removed with its twin.
             _pending.value = _pending.value.filterNot { pending -> handled.any { it === pending } }
+            if (handled.isNotEmpty()) store.save(_pending.value)
         }
     }
 }

@@ -51,6 +51,9 @@ class RootViewModelTest {
         var storedTheme = com.kevin.icc.core.settings.ThemeMode.System
         override fun themeMode() = storedTheme
         override fun setThemeMode(mode: com.kevin.icc.core.settings.ThemeMode) { storedTheme = mode }
+        private var scans: String? = null
+        override fun pendingScans() = scans
+        override fun setPendingScans(json: String?) { scans = json }
     }
 
     private class FakePersistence : SessionPersistence {

@@ -9,6 +9,9 @@ interface AppSettings {
     /** Light / dark / follow the phone (default). */
     fun themeMode(): ThemeMode
     fun setThemeMode(mode: ThemeMode)
+    /** Scans waiting to be sent, as JSON (see PendingScanStore); null when there are none. */
+    fun pendingScans(): String?
+    fun setPendingScans(json: String?)
 }
 
 expect fun createAppSettings(): AppSettings
