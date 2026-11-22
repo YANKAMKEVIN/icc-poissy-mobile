@@ -58,6 +58,8 @@ actual fun PlatformWebView(
                         state.isLoading = false
                         state.canGoBack = view.canGoBack()
                         state.pageTitle = view.title
+                        state.currentUrl = pageUrl
+                        state.finishedLoads++
                         // Persist the session cookie right away (the process may be killed later).
                         CookieManager.getInstance().flush()
                     }
@@ -92,6 +94,7 @@ actual fun PlatformWebView(
                 state.navigator = object : WebNavigator {
                     override fun goBack() = this@apply.goBack()
                     override fun reload() = this@apply.reload()
+                    override fun evaluateJavascript(script: String) = this@apply.evaluateJavascript(script, null)
                 }
                 loadUrl(url)
             }

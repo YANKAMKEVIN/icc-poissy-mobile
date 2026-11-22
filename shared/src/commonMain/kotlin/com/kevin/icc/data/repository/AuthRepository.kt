@@ -1,12 +1,17 @@
 package com.kevin.icc.data.repository
 
+import com.kevin.icc.core.session.CredentialStore
+import com.kevin.icc.core.session.NoCredentialStore
 import com.kevin.icc.core.session.SessionStore
+import com.kevin.icc.core.session.SiteCredentials
 import com.kevin.icc.data.api.IccRemoteDataSource
 import com.kevin.icc.domain.model.AuthSession
 
 class AuthRepository(
     private val remote: IccRemoteDataSource,
-    private val sessionStore: SessionStore
+    private val sessionStore: SessionStore,
+    /** Encrypted copy of the login, used only to fill the website's login form (Église tab). */
+    private val siteCredentials: CredentialStore = NoCredentialStore
 ) {
     /** Restore a persisted session at startup (no network). */
     fun restoreSession(): AuthSession? = sessionStore.restore()
@@ -38,6 +43,7 @@ class AuthRepository(
             tokens = tokens
         )
         sessionStore.save(session)
+        siteCredentials.save(SiteCredentials(login, password))
         return session
     }
 
@@ -87,6 +93,7 @@ class AuthRepository(
      */
     suspend fun changePassword(current: String, new: String) {
         val response = remote.changePassword(current, new)
+        siteCredentials.load()?.let { siteCredentials.save(it.copy(password = new)) }
         val refresh = response.refreshToken ?: return
         // If the back only returns the refresh token (block_jwts_on_revocation, under
         // discussion), keep the now-revoked access token: the next request gets a 401 and the
@@ -105,6 +112,7 @@ class AuthRepository(
     fun logout() {
         sessionStore.clear()
         remote.clearAuthCache()
+        siteCredentials.clear()
         // The Église tab's web session must not outlive the app session (shared devices).
         runCatching { com.kevin.icc.core.platform.clearWebSession() }
     }

@@ -59,7 +59,9 @@ val appModule: Module = module {
     single<BiometricAuthenticator> { createBiometricAuthenticator() }
 
     // Repositories
-    single { AuthRepository(get(), get()) }
+    single<com.kevin.icc.core.session.CredentialStore> { com.kevin.icc.core.session.createCredentialStore() }
+    single { AuthRepository(get(), get(), get()) }
+    single { com.kevin.icc.ui.church.SiteAutofill(get(), get()) }
     single { NavetteRepository(get()) }
     single { AttendanceRepository(get()) }
     single { ScanQueue(get(), get(), settings = get()) }

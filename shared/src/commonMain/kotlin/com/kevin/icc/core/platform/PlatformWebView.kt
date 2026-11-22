@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -19,6 +20,8 @@ class WebViewState {
     var currentUrl by mutableStateOf<String?>(null)
     /** Set when the main page failed to load (offline, DNS…); cleared on the next load. */
     var errorMessage by mutableStateOf<String?>(null)
+    /** Incremented each time a main page finishes loading (one event per load, unlike the URL). */
+    var finishedLoads by mutableIntStateOf(0)
 
     internal var navigator: WebNavigator? = null
 
@@ -28,17 +31,22 @@ class WebViewState {
         errorMessage = null
         navigator?.reload()
     }
+
+    /** Runs a script in the current page (result ignored). */
+    fun evaluateJavascript(script: String) { navigator?.evaluateJavascript(script) }
 }
 
 internal interface WebNavigator {
     fun goBack()
     fun reload()
+    fun evaluateJavascript(script: String)
 }
 
 /**
  * Native web view (Android `WebView`, iOS `WKWebView`) with persistent cookies, so a login done on
  * the site is kept between launches (« Connexion auto. » on the site keeps it beyond the session).
- * Pages are shown as the site renders them: no CSS/JS injection.
+ * Pages are shown as the site renders them: no CSS injection; the only script run is the login
+ * form autofill (see `SiteAutofill`).
  *
  * [shouldIntercept] is called for each main-frame navigation; return true to cancel it (the caller
  * then handles the URL itself: native screen, external app…).

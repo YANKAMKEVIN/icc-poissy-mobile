@@ -45,6 +45,8 @@
     <string name="church_attendance_detail">Affluence détaillée (invités, exports)</string>
     <string name="church_profile">Mon profil complet</string>
     <string name="web_reload">Recharger</string>
+    <string name="web_autofill_title">Connexion au site</string>
+    <string name="web_autofill_subtitle">Confirmez pour vous connecter avec votre compte ICC</string>
     <string name="web_open_browser">Ouvrir dans le navigateur</string>
     <string name="web_error">Impossible de charger la page. Vérifiez votre connexion.</string>
 

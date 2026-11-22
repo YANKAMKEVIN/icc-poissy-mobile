@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,7 @@ import com.kevin.icc.ui.theme.IccColors
 import io.github.aakira.napier.Napier
 import iccmobile.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /**
  * « Église » tab: the site's sections that have no mobile API yet, opened in a web view
@@ -143,6 +145,16 @@ private fun ChurchWebPage(
 ) {
     val state = remember(section.path) { WebViewState() }
     val uriHandler = LocalUriHandler.current
+    val autofill = koinInject<SiteAutofill>()
+    val autofillTitle = stringResource(Res.string.web_autofill_title)
+    val autofillSubtitle = stringResource(Res.string.web_autofill_subtitle)
+
+    // On the site's login page, sign in with the app account after a biometric check.
+    LaunchedEffect(state, state.finishedLoads) {
+        if (state.finishedLoads == 0) return@LaunchedEffect
+        autofill.onPageLoaded(state.currentUrl, autofillTitle, autofillSubtitle)
+            ?.let(state::evaluateJavascript)
+    }
 
     // System back walks the site's history first, then returns to the section list.
     PlatformBackHandler {

@@ -49,6 +49,9 @@ actual fun PlatformWebView(
                 state.navigator = object : WebNavigator {
                     override fun goBack() { this@apply.goBack() }
                     override fun reload() { this@apply.reload() }
+                    override fun evaluateJavascript(script: String) {
+                        this@apply.evaluateJavaScript(script, completionHandler = null)
+                    }
                 }
                 NSURL.URLWithString(url)?.let { loadRequest(NSURLRequest.requestWithURL(it)) }
             }
@@ -115,6 +118,7 @@ private class WebNavigationDelegate(
         state.canGoBack = webView.canGoBack
         state.pageTitle = webView.title
         state.currentUrl = webView.URL?.absoluteString
+        state.finishedLoads++
     }
 
     @ObjCSignatureOverride
