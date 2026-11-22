@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.PhoneInTalk
 import androidx.compose.material.icons.outlined.QueryStats
+import androidx.compose.material.icons.outlined.Summarize
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.kevin.icc.core.config.PROD_BASE_URL
@@ -60,7 +61,8 @@ val churchSectionGroups: List<ChurchSectionGroup> = listOf(
     ),
     ChurchSectionGroup(
         Res.string.church_group_services, listOf(
-            ChurchSection(Res.string.church_services, Icons.Outlined.Event, "/admin/services")
+            ChurchSection(Res.string.church_services, Icons.Outlined.Event, "/admin/services"),
+            ChurchSection(Res.string.church_attendance_detail, Icons.Outlined.Summarize, "/admin/attendance")
         )
     ),
     ChurchSectionGroup(

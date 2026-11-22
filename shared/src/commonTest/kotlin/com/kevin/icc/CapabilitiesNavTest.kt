@@ -70,15 +70,17 @@ class CapabilitiesNavTest {
     }
 
     @Test
-    fun adminSeesChurchTab() {
-        val tabs = availableTabs(session(roles = listOf(Roles.USER, Roles.ADMIN)), navetteEnabled = false)
-        assertTrue(AppTab.Church in tabs)
+    fun servantsSeeChurchTab() {
+        listOf(Roles.STAR, Roles.AIDE, Roles.ADMIN).forEach { role ->
+            val tabs = availableTabs(session(roles = listOf(Roles.USER, role)), navetteEnabled = false)
+            assertTrue(AppTab.Church in tabs, "role $role")
+        }
     }
 
     @Test
-    fun nonAdminDoesNotSeeChurchTab() {
+    fun plainMemberDoesNotSeeChurchTab() {
         val tabs = availableTabs(
-            session(roles = listOf(Roles.STAR), capabilities = Capabilities(scan = true, affluenceView = true)),
+            session(roles = listOf(Roles.USER), capabilities = Capabilities(scan = true, affluenceView = true)),
             navetteEnabled = true
         )
         assertFalse(AppTab.Church in tabs)

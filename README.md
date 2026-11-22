@@ -89,7 +89,7 @@ Sur iOS (build Debug), renseigner les variables d'environnement `ICC_DEV_LOGIN` 
 
 ## Onglet « Église » (22/11/2026)
 
-Les rubriques du site qui n'ont pas encore d'API mobile s'ouvrent dans une WebView native (`core/platform/PlatformWebView` : `WebView` Android, `WKWebView` iOS), dans l'onglet **Église** (admins seulement).
+Les rubriques du site qui n'ont pas encore d'API mobile s'ouvrent dans une WebView native (`core/platform/PlatformWebView` : `WebView` Android, `WKWebView` iOS), dans l'onglet **Église** (serviteurs : STAR, AIDE, ADMIN ; le site filtre ensuite les pages).
 - Rubriques (`ui/church/ChurchSections.kt`) : Membres, Anniversaires, Statistiques membres, Nouveaux, Suivi, Statistiques des nouveaux, Familles de Disciples, Sans famille, Mes appels, Appels des responsables, À contacter, À encourager, Services, Mon profil complet.
 - Connexion : l'utilisateur se connecte une fois sur la page de login du site (mêmes identifiants que l'app, cocher « Connexion auto. ») ; cookies persistants, effacés à la déconnexion de l'app.
 - Liens (`WebLinkPolicy`, testé) : `tel:` / `mailto:` / autres sites vers le système ; `/qr/scan` et `/navette/conducteur` basculent vers l'écran natif si l'utilisateur a l'onglet.
