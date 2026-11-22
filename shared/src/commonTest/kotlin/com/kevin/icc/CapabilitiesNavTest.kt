@@ -70,6 +70,23 @@ class CapabilitiesNavTest {
     }
 
     @Test
+    fun servantsSeeChurchTab() {
+        listOf(Roles.STAR, Roles.AIDE, Roles.ADMIN).forEach { role ->
+            val tabs = availableTabs(session(roles = listOf(Roles.USER, role)), navetteEnabled = false)
+            assertTrue(AppTab.Church in tabs, "role $role")
+        }
+    }
+
+    @Test
+    fun plainMemberDoesNotSeeChurchTab() {
+        val tabs = availableTabs(
+            session(roles = listOf(Roles.USER), capabilities = Capabilities(scan = true, affluenceView = true)),
+            navetteEnabled = true
+        )
+        assertFalse(AppTab.Church in tabs)
+    }
+
+    @Test
     fun viewerSeesAttendanceWithoutScan() {
         val tabs = availableTabs(session(capabilities = Capabilities(affluenceView = true)), navetteEnabled = true)
         assertTrue(AppTab.Attendance in tabs)

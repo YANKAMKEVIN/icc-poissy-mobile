@@ -87,6 +87,16 @@ Sur iOS (build Debug), renseigner les variables d'environnement `ICC_DEV_LOGIN` 
 - Navette automatique (note back du 28/10) : le serveur détecte période et direction ; l'app n'envoie que gare + position + `accuracy`, affiche `parked` / `stopAt` / `atQuay`. Rendu passager testé (`PassengerDisplayTest`).
 - En attente du back : points P1/P2 de `../DEMANDES-BACK.md` (idempotence des scans rejoués, `scannedAt`, `attendanceId`, `/list`, `/timeline`, monitoring du jour, compteurs) et arbitrage `block_jwts_on_revocation`.
 
+## Onglet « Église » (22/11/2026)
+
+Les rubriques du site qui n'ont pas encore d'API mobile s'ouvrent dans une WebView native (`core/platform/PlatformWebView` : `WebView` Android, `WKWebView` iOS), dans l'onglet **Église** (serviteurs : STAR, AIDE, ADMIN ; le site filtre ensuite les pages).
+- Rubriques (`ui/church/ChurchSections.kt`) : Membres, Anniversaires, Statistiques membres, Nouveaux, Suivi, Statistiques des nouveaux, Familles de Disciples, Sans famille, Mes appels, Appels des responsables, À contacter, À encourager, Services, Mon profil complet.
+- Connexion : sur la page de login du site, l'app demande l'empreinte / Face ID / code puis remplit et valide le formulaire avec le compte de l'app (« Connexion auto. » coché) — `ui/church/SiteAutofill.kt`. Le mot de passe est gardé chiffré (Keystore / Keychain, `CredentialStore`) à la connexion dans l'app, mis à jour au changement de mot de passe, effacé à la déconnexion. Une seule tentative : si le site refuse, l'utilisateur tape lui-même. Provisoire : à remplacer par un pont jeton → session web côté back. Cookies persistants, effacés à la déconnexion de l'app.
+- Liens (`WebLinkPolicy`, testé) : `tel:` / `mailto:` / autres sites vers le système ; `/qr/scan` et `/navette/conducteur` basculent vers l'écran natif si l'utilisateur a l'onglet.
+- Exports PDF : affichés par WKWebView sur iOS ; téléchargés via DownloadManager (avec cookies) sur Android.
+- Le design du site est affiché tel quel (aucune injection CSS ; seul script : le remplissage du formulaire de login).
+- Limites : pas encore de sélecteur de fichier (import de membres, photo de profil côté site) ; à remplacer rubrique par rubrique par des écrans natifs quand les API arriveront.
+
 ## Restant
 
 - **Gestion affluence (link/delete)** — **bloqué côté API** : les méthodes repo existent, mais aucune route ne liste les présences avec leur `id`. **À remonter au back** : besoin d'un `GET /attendance/{serviceId}/list` renvoyant les présences + id pour alimenter l'UI de gestion.

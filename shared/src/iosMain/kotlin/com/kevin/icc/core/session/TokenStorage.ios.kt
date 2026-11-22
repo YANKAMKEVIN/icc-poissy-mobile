@@ -77,7 +77,7 @@ actual class TokenStorage : SessionPersistence {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private object Keychain {
+internal object Keychain {
 
     /**
      * Update in place, add if missing. Never delete-then-add: if the add failed (e.g. device

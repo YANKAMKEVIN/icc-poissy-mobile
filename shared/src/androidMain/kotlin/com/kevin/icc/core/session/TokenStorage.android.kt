@@ -44,7 +44,7 @@ actual class TokenStorage : SessionPersistence {
         preferences.edit().clear().commit()
     }
 
-    private fun encrypt(raw: String): String {
+    internal fun encrypt(raw: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.doFinal(raw.encodeToByteArray())
@@ -56,7 +56,7 @@ actual class TokenStorage : SessionPersistence {
         return Base64.encodeToString(combined, Base64.NO_WRAP)
     }
 
-    private fun decrypt(value: String): String {
+    internal fun decrypt(value: String): String {
         val combined = Base64.decode(value, Base64.NO_WRAP)
         val ivSize = combined.firstOrNull()?.toInt() ?: error("Missing IV")
         require(ivSize > 0 && combined.size > 1 + ivSize) { "Invalid encrypted session" }

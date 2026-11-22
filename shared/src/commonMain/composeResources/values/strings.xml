@@ -18,6 +18,37 @@
     <string name="nav_stats">Stats</string>
     <string name="nav_stats_title">Statistiques</string>
     <string name="nav_logout">Se déconnecter</string>
+    <string name="nav_church">Église</string>
+    <string name="nav_church_title">Église</string>
+
+    <!-- Église (rubriques du site affichées en WebView) -->
+    <string name="church_intro">Ces rubriques s''ouvrent depuis le site iccpoissy.fr. Connectez-vous une fois avec vos identifiants habituels.</string>
+    <string name="church_group_members">Membres</string>
+    <string name="church_group_integration">Intégration</string>
+    <string name="church_group_families">Familles de Disciples</string>
+    <string name="church_group_calls">Appels et relances</string>
+    <string name="church_group_services">Cultes</string>
+    <string name="church_group_account">Compte</string>
+    <string name="church_members">Membres</string>
+    <string name="church_birthdays">Anniversaires</string>
+    <string name="church_members_stats">Statistiques membres</string>
+    <string name="church_newcomers">Nouveaux arrivants</string>
+    <string name="church_follow_ups">Suivi des membres</string>
+    <string name="church_newcomers_stats">Statistiques des nouveaux</string>
+    <string name="church_families">Familles de Disciples</string>
+    <string name="church_without_family">Sans famille de Disciples</string>
+    <string name="church_my_calls">Mes appels</string>
+    <string name="church_family_calls">Appels des responsables</string>
+    <string name="church_to_contact">À contacter</string>
+    <string name="church_to_encourage">À encourager</string>
+    <string name="church_services">Services</string>
+    <string name="church_attendance_detail">Affluence détaillée (invités, exports)</string>
+    <string name="church_profile">Mon profil complet</string>
+    <string name="web_reload">Recharger</string>
+    <string name="web_autofill_title">Connexion au site</string>
+    <string name="web_autofill_subtitle">Confirmez pour vous connecter avec votre compte ICC</string>
+    <string name="web_open_browser">Ouvrir dans le navigateur</string>
+    <string name="web_error">Impossible de charger la page. Vérifiez votre connexion.</string>
 
     <!-- Common Actions -->
     <string name="action_retry">Réessayer</string>

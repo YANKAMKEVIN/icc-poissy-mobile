@@ -63,6 +63,7 @@ import com.kevin.icc.domain.model.AuthSession
 import com.kevin.icc.ui.components.GlassContainer
 import com.kevin.icc.ui.attendance.AttendanceFlow
 import com.kevin.icc.ui.attendance.StatsFlow
+import com.kevin.icc.ui.church.ChurchFlow
 import com.kevin.icc.ui.components.AppGlyph
 import com.kevin.icc.ui.components.AppIcon
 import com.kevin.icc.ui.components.Avatar
@@ -95,6 +96,8 @@ fun RootScreen(
     var selected by remember(tabs) { mutableStateOf(tabs.first()) }
     // Check-in is a full-screen (scan) experience: hide the app bar + tab bar while it's open.
     var immersive by remember { mutableStateOf(false) }
+    // A site page in the Église tab brings its own header: hide the app bar meanwhile.
+    var churchPageOpen by remember { mutableStateOf(false) }
     val pendingScans by viewModel.pendingScans.collectAsStateWithLifecycle()
     val biometricEnabled by viewModel.isBiometricEnabled.collectAsStateWithLifecycle()
 
@@ -119,7 +122,7 @@ fun RootScreen(
 
     Scaffold(
         topBar = {
-            if (!immersive) {
+            if (!immersive && !(churchPageOpen && selected == AppTab.Church)) {
                 TopAppBar(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -195,6 +198,11 @@ fun RootScreen(
                             onImmersiveChange = { immersive = it }
                         )
                         AppTab.Stats -> StatsFlow()
+                        AppTab.Church -> ChurchFlow(
+                            nativeTabs = tabs,
+                            onOpenNativeTab = { selected = it },
+                            onPageOpenChange = { churchPageOpen = it }
+                        )
                     }
                 }
             }
@@ -281,6 +289,7 @@ private fun titleResFor(tab: AppTab): StringResource = when (tab) {
     AppTab.AdminShuttles -> Res.string.nav_supervision_title
     AppTab.Attendance -> Res.string.nav_attendance
     AppTab.Stats -> Res.string.nav_stats_title
+    AppTab.Church -> Res.string.nav_church_title
 }
 
 private fun glyphFor(tab: AppTab): AppGlyph = when (tab) {
@@ -289,4 +298,5 @@ private fun glyphFor(tab: AppTab): AppGlyph = when (tab) {
     AppTab.AdminShuttles -> AppGlyph.Radar
     AppTab.Attendance -> AppGlyph.People
     AppTab.Stats -> AppGlyph.BarChart
+    AppTab.Church -> AppGlyph.Church
 }
