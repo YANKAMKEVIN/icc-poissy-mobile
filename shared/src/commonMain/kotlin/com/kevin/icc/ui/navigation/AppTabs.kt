@@ -14,7 +14,8 @@ enum class AppTab(val labelRes: StringResource) {
     Driver(Res.string.nav_drive),
     AdminShuttles(Res.string.nav_supervision),
     Attendance(Res.string.nav_attendance),
-    Stats(Res.string.nav_stats)
+    Stats(Res.string.nav_stats),
+    Church(Res.string.nav_church)
 }
 
 /**
@@ -23,6 +24,7 @@ enum class AppTab(val labelRes: StringResource) {
  *  - Driver: capability navetteDrive.
  *  - AdminShuttles: ROLE_ADMIN.
  *  - Attendance: capability scan OR affluenceView.
+ *  - Church (site sections in a web view): ROLE_ADMIN for now; the site enforces finer rights.
  *
  * May return an empty list (e.g. a prod user with no capabilities); callers must handle it.
  * [navetteEnabled] defaults to the dev environment (flavor); injectable for tests.
@@ -36,4 +38,5 @@ fun availableTabs(
     if (session.user.roles.hasRole(Roles.ADMIN)) add(AppTab.AdminShuttles)
     if (session.capabilities.scan || session.capabilities.affluenceView) add(AppTab.Attendance)
     if (session.capabilities.affluenceView) add(AppTab.Stats)
+    if (session.user.roles.hasRole(Roles.ADMIN)) add(AppTab.Church)
 }

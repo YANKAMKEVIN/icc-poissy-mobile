@@ -105,5 +105,7 @@ class AuthRepository(
     fun logout() {
         sessionStore.clear()
         remote.clearAuthCache()
+        // The Église tab's web session must not outlive the app session (shared devices).
+        runCatching { com.kevin.icc.core.platform.clearWebSession() }
     }
 }
