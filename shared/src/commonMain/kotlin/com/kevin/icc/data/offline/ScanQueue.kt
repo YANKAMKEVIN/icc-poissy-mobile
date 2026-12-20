@@ -8,6 +8,7 @@ import com.kevin.icc.domain.model.IccApiException
 import com.kevin.icc.domain.model.ScanResult
 import io.github.aakira.napier.Napier
 import com.kevin.icc.core.util.currentTimeLabel
+import com.kevin.icc.core.util.isoNowSeconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,8 +35,9 @@ sealed interface ScanOutcome {
 }
 
 /** A scan that failed to reach the server and is awaiting replay. */
+/** [scannedAt] is the real time of the scan, kept so a replay reports it, not the replay time. */
 @Serializable
-data class PendingScan(val token: String, val serviceId: Int)
+data class PendingScan(val token: String, val serviceId: Int, val scannedAt: String? = null)
 
 /** Keeps the queue across app restarts, so a scan made offline is not lost if the app is killed. */
 interface PendingScanStore {
@@ -83,7 +85,9 @@ class ScanQueue(
     /** Where the queue survives an app restart; memory only by default. */
     private val store: PendingScanStore = PendingScanStore.None,
     /** Wall-clock "HH:mm" of a send attempt; injectable for tests. */
-    private val clock: () -> String = ::currentTimeLabel
+    private val clock: () -> String = ::currentTimeLabel,
+    /** ISO 8601 instant stamped on each scan; injectable for tests. */
+    private val now: () -> String = ::isoNowSeconds
 ) {
     private val mutex = Mutex()
     /** Serialises replays (auto replay on reconnect vs. a manual one) so no scan is sent twice. */
@@ -137,17 +141,19 @@ class ScanQueue(
      * Application errors (4xx) are surfaced to the caller and never queued.
      * The outcome tells a scan the server answered (possibly "already present") from a queued one.
      */
-    suspend fun submit(token: String, serviceId: Int): Result<ScanOutcome> =
-        try {
-            Result.success(ScanOutcome.Sent(attendance.scan(token, serviceId)))
+    suspend fun submit(token: String, serviceId: Int): Result<ScanOutcome> {
+        val at = now()
+        return try {
+            Result.success(ScanOutcome.Sent(attendance.scan(token, serviceId, at)))
         } catch (e: IccApiException) {
             if (e.error.kind == ApiError.Kind.Network) {
-                enqueue(PendingScan(token, serviceId))
+                enqueue(PendingScan(token, serviceId, at))
                 Result.success(ScanOutcome.Queued)
             } else {
                 Result.failure(e)
             }
         }
+    }
 
     private suspend fun enqueue(scan: PendingScan) = mutex.withLock {
         _pending.value = _pending.value + scan
@@ -176,7 +182,7 @@ class ScanQueue(
         val handled = mutableListOf<PendingScan>()
         for (scan in snapshot) {
             try {
-                val result = attendance.scan(scan.token, scan.serviceId)
+                val result = attendance.scan(scan.token, scan.serviceId, scan.scannedAt ?: now())
                 handled += scan
                 if (result.alreadyPresent) _alreadyPresent.tryEmit(scan)
             } catch (e: IccApiException) {

@@ -44,7 +44,7 @@ class CheckInViewModelOfflineTest {
         IccRemoteDataSource(HttpClient(MockEngine { respond("", HttpStatusCode.InternalServerError) }), GlobalErrorBus())
     ) {
         var offline = true
-        override suspend fun scan(token: String, serviceId: Int): ScanResult =
+        override suspend fun scan(token: String, serviceId: Int, scannedAt: String): ScanResult =
             if (offline) throw IccApiException(ApiError(null, "offline", ApiError.Kind.Network)) else ScanResult("ok", "Jean")
     }
 

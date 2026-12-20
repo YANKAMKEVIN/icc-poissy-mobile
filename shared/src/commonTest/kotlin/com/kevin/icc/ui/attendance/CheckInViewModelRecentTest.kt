@@ -49,9 +49,9 @@ class CheckInViewModelRecentTest {
         var answer: () -> ScanResult = { ScanResult(status = "ok", user = "Jean") }
         /** Per-badge answer; when set it wins over [answer]. */
         var byToken: ((String) -> ScanResult)? = null
-        override suspend fun scan(token: String, serviceId: Int): ScanResult = byToken?.invoke(token) ?: answer()
-        override suspend fun checkInMember(userId: Int, serviceId: Int) = ScanResult(status = "ok")
-        override suspend fun checkInChild(serviceId: Int) = ScanResult(status = "ok")
+        override suspend fun scan(token: String, serviceId: Int, scannedAt: String): ScanResult = byToken?.invoke(token) ?: answer()
+        override suspend fun checkInMember(userId: Int, serviceId: Int, scannedAt: String) = ScanResult(status = "ok")
+        override suspend fun checkInChild(serviceId: Int, scannedAt: String, idempotencyKey: String) = ScanResult(status = "ok")
     }
 
     private object NoHaptic : HapticFeedback {

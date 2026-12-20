@@ -42,7 +42,7 @@ class PendingScanStoreTest {
     )) {
         var offline = true
         val sent = mutableListOf<String>()
-        override suspend fun scan(token: String, serviceId: Int): ScanResult {
+        override suspend fun scan(token: String, serviceId: Int, scannedAt: String): ScanResult {
             if (offline) throw IccApiException(ApiError(null, "No net", ApiError.Kind.Network))
             sent += token
             return ScanResult(status = "ok")

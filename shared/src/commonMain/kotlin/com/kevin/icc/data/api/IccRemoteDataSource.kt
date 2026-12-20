@@ -22,6 +22,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -69,9 +70,17 @@ class IccRemoteDataSource(
     /** DELETE /me/avatar — returns { ok: true }. */
     suspend fun deleteAvatar(): OkResponse = call { client.delete(IccApiRoutes.ME_AVATAR).body() }
 
-    /** POST /me/password — success = 2xx (body ignored). Throws IccApiException on 400/403. */
-    suspend fun changePassword(currentPassword: String, newPassword: String) {
-        call { client.post(IccApiRoutes.ME_PASSWORD) { setBody(ChangePasswordRequest(currentPassword, newPassword)) } }
+    /**
+     * POST /me/password. The server revokes every session of the member, this device included,
+     * and answers with the new token pair, which the caller must store. Throws IccApiException on 400/403.
+     */
+    suspend fun changePassword(currentPassword: String, newPassword: String): AuthTokens = call {
+        client.post(IccApiRoutes.ME_PASSWORD) { setBody(ChangePasswordRequest(currentPassword, newPassword)) }.body()
+    }
+
+    /** POST /auth/logout with the refresh token and no Authorization header. Always 204. */
+    suspend fun logout(refreshToken: String) {
+        call { client.post(IccApiRoutes.LOGOUT) { setBody(RefreshRequest(refreshToken)) } }
     }
 
     // ---- Navette ----
@@ -97,24 +106,36 @@ class IccRemoteDataSource(
     suspend fun attendanceStats(): com.kevin.icc.domain.model.AttendanceStatsResponse =
         call { client.get(IccApiRoutes.STATS_ATTENDANCE).body() }
 
-    suspend fun scan(token: String, serviceId: Int): ScanResult = call {
-        client.post(IccApiRoutes.ATTENDANCE_SCAN) { setBody(ScanRequest(token, serviceId)) }.body()
+    suspend fun scan(token: String, serviceId: Int, scannedAt: String? = null): ScanResult = call {
+        client.post(IccApiRoutes.ATTENDANCE_SCAN) { setBody(ScanRequest(token, serviceId, scannedAt)) }.body()
     }
 
     suspend fun search(query: String): List<UserSummary> = call {
         client.post(IccApiRoutes.ATTENDANCE_SEARCH) { setBody(SearchRequest(query)) }.body()
     }
 
-    suspend fun manual(userId: Int, serviceId: Int): ScanResult = call {
-        client.post(IccApiRoutes.ATTENDANCE_MANUAL) { setBody(ManualRequest(userId, serviceId)) }.body()
+    suspend fun manual(userId: Int, serviceId: Int, scannedAt: String? = null): ScanResult = call {
+        client.post(IccApiRoutes.ATTENDANCE_MANUAL) { setBody(ManualRequest(userId, serviceId, scannedAt)) }.body()
     }
 
-    suspend fun guest(req: GuestRequest): ScanResult = call {
-        client.post(IccApiRoutes.ATTENDANCE_GUEST) { setBody(req) }.body()
+    /** [idempotencyKey] makes a retried POST return the same row instead of adding a second one. */
+    suspend fun guest(req: GuestRequest, idempotencyKey: String): ScanResult = call {
+        client.post(IccApiRoutes.ATTENDANCE_GUEST) {
+            header(IDEMPOTENCY_HEADER, idempotencyKey)
+            setBody(req)
+        }.body()
     }
 
-    suspend fun child(serviceId: Int): ScanResult = call {
-        client.post(IccApiRoutes.ATTENDANCE_CHILD) { setBody(ChildRequest(serviceId)) }.body()
+    suspend fun child(serviceId: Int, scannedAt: String? = null, idempotencyKey: String): ScanResult = call {
+        client.post(IccApiRoutes.ATTENDANCE_CHILD) {
+            header(IDEMPOTENCY_HEADER, idempotencyKey)
+            setBody(ChildRequest(serviceId, scannedAt))
+        }.body()
+    }
+
+    /** GET /attendance/{serviceId}/list: everyone present, in arrival order. Needs attendance.manage. */
+    suspend fun attendanceList(serviceId: Int): List<com.kevin.icc.domain.model.AttendanceEntry> = call {
+        client.get(IccApiRoutes.attendanceList(serviceId)).body()
     }
 
     suspend fun count(serviceId: Int): CountResponse = call {
@@ -147,7 +168,8 @@ class IccRemoteDataSource(
             block()
         } catch (e: ResponseException) {
             val body = runCatching { e.response.bodyAsText() }.getOrDefault("")
-            val error = parseApiError(body, e.response.status.value)
+            val retryAfter = e.response.headers[io.ktor.http.HttpHeaders.RetryAfter]?.trim()?.toIntOrNull()
+            val error = parseApiError(body, e.response.status.value, retryAfter)
             if (error.kind == ApiError.Kind.Unauthorized || error.code == 503) errorBus.emit(error)
             throw IccApiException(error)
         } catch (e: kotlinx.serialization.SerializationException) {
@@ -158,3 +180,6 @@ class IccRemoteDataSource(
             throw IccApiException(ApiError(code = null, message = e.message, kind = ApiError.Kind.Network))
         }
 }
+
+/** Header carrying the client-generated key of a non-replayable POST (guest, child). */
+const val IDEMPOTENCY_HEADER = "Idempotency-Key"

@@ -42,7 +42,7 @@ class CheckInViewModelScanFeedbackTest {
         IccRemoteDataSource(HttpClient(MockEngine { respond("", HttpStatusCode.InternalServerError) }), GlobalErrorBus())
     ) {
         var answer: () -> ScanResult = { ScanResult(status = "ok", user = "Jean") }
-        override suspend fun scan(token: String, serviceId: Int): ScanResult = answer()
+        override suspend fun scan(token: String, serviceId: Int, scannedAt: String): ScanResult = answer()
     }
 
     private class RecordingHaptic : HapticFeedback {

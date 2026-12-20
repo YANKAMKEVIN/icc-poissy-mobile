@@ -9,7 +9,9 @@ data class Service(
     val date: String,
     val time: String? = null,
     val location: String? = null,
-    val capacity: Int? = null
+    val capacity: Int? = null,
+    /** Scans so far, from GET /services (no extra call per service). */
+    val count: Int? = null
 )
 
 @Serializable
@@ -28,7 +30,10 @@ data class UserSummary(
 @Serializable
 data class ScanResult(
     val status: String,
-    val user: String? = null
+    val user: String? = null,
+    /** Id of the attendance row, used to cancel it (DELETE /attendance/{id}). */
+    val attendanceId: Int? = null,
+    val scannedAt: String? = null
 ) {
     val alreadyPresent: Boolean get() = status == "already"
 }
@@ -76,4 +81,14 @@ data class ArrivalBucket(
 @Serializable
 data class TimelineResponse(
     val buckets: List<ArrivalBucket> = emptyList()
+)
+
+/** One line of GET /attendance/{serviceId}/list: a present person, in arrival order. */
+@Serializable
+data class AttendanceEntry(
+    val id: Int,
+    val name: String,
+    /** "HH:mm" in Paris time; null for a person added after the service. */
+    val time: String? = null,
+    val type: String = "member"
 )
