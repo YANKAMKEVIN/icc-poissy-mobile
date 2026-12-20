@@ -23,9 +23,10 @@ class AttendanceManageViewModelTest {
     ) {
         var failDelete = false
         override suspend fun attendanceList(serviceId: Int): List<AttendanceEntry> = rows.toList()
-        override suspend fun deleteAttendance(attendanceId: Int) {
+        override suspend fun deleteAttendance(attendanceId: Int): com.kevin.icc.data.api.OkResponse {
             if (failDelete) throw IccApiException(ApiError(403, "Accès refusé", ApiError.Kind.Forbidden))
             rows.removeAll { it.id == attendanceId }
+            return com.kevin.icc.data.api.OkResponse(ok = true)
         }
     }
 
