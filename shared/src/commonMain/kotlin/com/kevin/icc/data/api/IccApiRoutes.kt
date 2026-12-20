@@ -7,6 +7,7 @@ object IccApiRoutes {
     // Auth
     const val LOGIN = "$API/auth/login"
     const val REFRESH = "$API/auth/refresh"
+    const val LOGOUT = "$API/auth/logout"
     const val ME = "$API/me"
     const val ME_AVATAR = "$API/me/avatar"
     const val ME_PASSWORD = "$API/me/password"
@@ -33,4 +34,5 @@ object IccApiRoutes {
     fun attendanceTimeline(serviceId: Int) = "$API/attendance/$serviceId/timeline"
     fun attendanceLink(id: Int, userId: Int) = "$API/attendance/$id/link/$userId"
     fun attendanceDelete(id: Int) = "$API/attendance/$id"
+    fun attendanceList(serviceId: Int) = "$API/attendance/$serviceId/list"
 }

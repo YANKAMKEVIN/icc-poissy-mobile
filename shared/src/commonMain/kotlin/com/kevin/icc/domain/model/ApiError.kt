@@ -4,9 +4,11 @@ package com.kevin.icc.domain.model
 data class ApiError(
     val code: Int?,
     val message: String?,
-    val kind: Kind
+    val kind: Kind,
+    /** Seconds to wait before retrying, from the Retry-After header (429). */
+    val retryAfterSeconds: Int? = null
 ) {
-    enum class Kind { Unauthorized, Forbidden, NotFound, Conflict, BadRequest, Server, Network, Unknown }
+    enum class Kind { Unauthorized, Forbidden, NotFound, Conflict, BadRequest, RateLimited, Server, Network, Unknown }
 }
 
 class IccApiException(val error: ApiError) : RuntimeException(error.message ?: "Erreur API")

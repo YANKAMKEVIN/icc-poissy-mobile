@@ -38,7 +38,7 @@ class WeekSummaryViewModel(
             try {
                 val counts = coroutineScope {
                     services.map { s ->
-                        async { s.id to runCatching { attendance.count(s.id) }.getOrDefault(0) }
+                        async { s.id to (s.count ?: runCatching { attendance.count(s.id) }.getOrDefault(0)) }
                     }.awaitAll().toMap()
                 }
                 _counts.value = counts

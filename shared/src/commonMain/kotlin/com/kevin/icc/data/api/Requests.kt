@@ -18,14 +18,15 @@ data class PositionRequest(
     val direction: String? = null
 )
 
+/** scannedAt: ISO 8601 with offset, the real time of the scan (replays keep their original time). */
 @Serializable
-data class ScanRequest(val token: String, val serviceId: Int)
+data class ScanRequest(val token: String, val serviceId: Int, val scannedAt: String? = null)
 
 @Serializable
 data class SearchRequest(val q: String)
 
 @Serializable
-data class ManualRequest(val userId: Int, val serviceId: Int)
+data class ManualRequest(val userId: Int, val serviceId: Int, val scannedAt: String? = null)
 
 @Serializable
 data class GuestRequest(
@@ -33,11 +34,12 @@ data class GuestRequest(
     val firstname: String? = null,
     val lastname: String? = null,
     val gender: String? = null,
-    val firstVisit: Boolean = false
+    val firstVisit: Boolean = false,
+    val scannedAt: String? = null
 )
 
 @Serializable
-data class ChildRequest(val serviceId: Int)
+data class ChildRequest(val serviceId: Int, val scannedAt: String? = null)
 
 @Serializable
 data class OkResponse(val ok: Boolean = false)

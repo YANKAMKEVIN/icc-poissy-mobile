@@ -35,7 +35,7 @@ class ScanQueueTest {
         var scanCount = 0
         var shouldFailWithNetwork = false
 
-        override suspend fun scan(token: String, serviceId: Int): ScanResult {
+        override suspend fun scan(token: String, serviceId: Int, scannedAt: String): ScanResult {
             if (shouldFailWithNetwork) {
                 throw IccApiException(ApiError(null, "No net", ApiError.Kind.Network))
             }
@@ -84,7 +84,7 @@ class ScanQueueTest {
         /** Badges the server answers with a 200 "already" status. */
         val alreadyTokens = mutableSetOf<String>()
 
-        override suspend fun scan(token: String, serviceId: Int): ScanResult {
+        override suspend fun scan(token: String, serviceId: Int, scannedAt: String): ScanResult {
             gates[token]?.await()
             if (token in offlineTokens) throw IccApiException(ApiError(null, "No net", ApiError.Kind.Network))
             failKind?.let { throw IccApiException(ApiError(null, "fail", it)) }
@@ -143,7 +143,7 @@ class ScanQueueTest {
     )) {
         var offline = true
         val gate = CompletableDeferred<Unit>()
-        override suspend fun scan(token: String, serviceId: Int): ScanResult {
+        override suspend fun scan(token: String, serviceId: Int, scannedAt: String): ScanResult {
             if (offline) throw IccApiException(ApiError(null, "No net", ApiError.Kind.Network))
             gate.await()
             return ScanResult(status = "ok")
@@ -154,7 +154,7 @@ class ScanQueueTest {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun aReplayIsFlaggedWhileRunningAndRemembersWhenItWasTried() = runTest {
         val repo = GatedRepo()
-        val queue = ScanQueue(repo, FakeConnectivity(), backgroundScope) { "10:42" }
+        val queue = ScanQueue(repo, FakeConnectivity(), backgroundScope, clock = { "10:42" })
         queue.submit("t", 1)
         assertEquals(null, queue.lastAttempt.value)
         assertEquals(false, queue.replaying.value)

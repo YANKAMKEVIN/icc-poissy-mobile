@@ -14,7 +14,7 @@ private val errorJson = Json { ignoreUnknownKeys = true; isLenient = true }
  *  - JWT/security layer (401): flat `{"code":401,"message":"..."}`
  *  - Application errors (400/403/404/409/500): enveloped `{"error":{"code":...,"message":"..."}}`
  */
-fun parseApiError(body: String, statusCode: Int?): ApiError {
+fun parseApiError(body: String, statusCode: Int?, retryAfterSeconds: Int? = null): ApiError {
     var code: Int? = statusCode
     var message: String? = null
 
@@ -30,7 +30,8 @@ fun parseApiError(body: String, statusCode: Int?): ApiError {
     return ApiError(
         code = code,
         message = message,
-        kind = kindFor(code)
+        kind = kindFor(code),
+        retryAfterSeconds = retryAfterSeconds
     )
 }
 
@@ -40,6 +41,7 @@ fun kindFor(code: Int?): ApiError.Kind = when (code) {
     403 -> ApiError.Kind.Forbidden
     404 -> ApiError.Kind.NotFound
     409 -> ApiError.Kind.Conflict
+    429 -> ApiError.Kind.RateLimited
     in 500..599 -> ApiError.Kind.Server
     else -> ApiError.Kind.Unknown
 }
@@ -60,6 +62,8 @@ fun ApiError.userMessage(): String {
         ApiError.Kind.NotFound -> "Élément introuvable."
         ApiError.Kind.Conflict -> "Conflit : l'action a déjà été effectuée."
         ApiError.Kind.BadRequest -> "Requête invalide."
+        ApiError.Kind.RateLimited -> retryAfterSeconds?.let { "Trop de tentatives. Réessayez dans $it s." }
+            ?: "Trop de tentatives, réessayez plus tard."
         else -> "Une erreur est survenue."
     }
 }

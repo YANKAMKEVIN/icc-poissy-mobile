@@ -237,7 +237,7 @@ class RootViewModel(
     }
 
     fun logout() {
-        authRepository.logout()
+        viewModelScope.launch { authRepository.logout() }
         _state.value = RootState.LoggedOut
     }
 }

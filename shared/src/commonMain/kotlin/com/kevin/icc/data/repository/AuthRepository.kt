@@ -83,11 +83,24 @@ class AuthRepository(
         return updated
     }
 
-    /** Change the password (POST /me/password). Session is left intact. */
-    suspend fun changePassword(current: String, new: String) = remote.changePassword(current, new)
+    /**
+     * Change the password (POST /me/password). The server revokes every session, this one included,
+     * so the new token pair it returns replaces the stored one; otherwise the next request would 401.
+     */
+    suspend fun changePassword(current: String, new: String) {
+        val tokens = remote.changePassword(current, new)
+        sessionStore.updateTokens(tokens)
+        remote.clearAuthTokenCache()
+    }
 
-    fun logout() {
+    /**
+     * Sign out on this device. The local session is cleared first, so no stale token is sent; the
+     * server is then told to revoke the refresh token (best effort: the local logout stands either way).
+     */
+    suspend fun logout() {
+        val refresh = sessionStore.refreshToken
         sessionStore.clear()
         remote.clearAuthTokenCache()
+        if (refresh != null) runCatching { remote.logout(refresh) }
     }
 }

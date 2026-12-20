@@ -71,7 +71,9 @@ Les autorisations caméra (scan QR) et localisation (mode conducteur) sont déj�
 
 ## Restant
 
-- **Gestion affluence (link/delete)** — **bloqué côté API** : les méthodes repo existent, mais aucune route ne liste les présences avec leur `id`. **À remonter au back** : besoin d'un `GET /attendance/{serviceId}/list` renvoyant les présences + id pour alimenter l'UI de gestion.
+_Réponse du back du 20/12/2026 (P0 à P2) branchée : déconnexion serveur, nouveau couple de jetons après changement de mot de passe, 429 avec Retry-After, clé Idempotency-Key sur invité et -12 ans, scannedAt sur les pointages, compteur de semaine dans /services. Non compilée ni testée en local (dépôt Maven bloqué) : la CI fait foi._
+
+- **Gestion affluence (liste, annulation par `attendanceId`)** : la route `GET /attendance/{serviceId}/list` existe côté back et le client la lit (`IccRemoteDataSource.attendanceList`). **Écran de gestion et bouton « Annuler » pas encore construits.**
 - **Firebase/Crashlytics** volontairement non inclus (pas de `google-services.json`).
 - Les impls natives iOS (QR/GPS/Keychain) sont **compile-vérifiées** mais pas exécutées sur device iOS (pas de Xcode ici) — à tester sur un Mac avec simulateur/device.
 - Avertissement Android « pages 16 Ko » sur les libs natives ML Kit/CameraX (informatif) : pour le release, viser des versions alignées 16 Ko.

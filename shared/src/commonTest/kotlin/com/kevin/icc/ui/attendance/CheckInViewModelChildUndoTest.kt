@@ -37,7 +37,7 @@ class CheckInViewModelChildUndoTest {
     ) {
         val gates = mutableListOf<CompletableDeferred<Unit>>()
         var sent = 0
-        override suspend fun checkInChild(serviceId: Int): ScanResult {
+        override suspend fun checkInChild(serviceId: Int, scannedAt: String, idempotencyKey: String): ScanResult {
             val gate = CompletableDeferred<Unit>().also { gates += it }
             gate.await()
             sent++
