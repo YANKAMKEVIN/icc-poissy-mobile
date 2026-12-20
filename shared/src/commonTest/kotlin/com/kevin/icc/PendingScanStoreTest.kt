@@ -82,7 +82,7 @@ class PendingScanStoreTest {
         // App killed; a new process starts with the network back.
         val secondRepo = Repo().apply { offline = false }
         val second = ScanQueue(secondRepo, Connectivity(true), backgroundScope, store = SettingsPendingScanStore(settings))
-        assertEquals(listOf(PendingScan("door", 3)), second.pending.value)
+        assertEquals(listOf("door" to 3), second.pending.value.map { it.token to it.serviceId })
         testScheduler.runCurrent()
 
         assertEquals(listOf("door"), secondRepo.sent)

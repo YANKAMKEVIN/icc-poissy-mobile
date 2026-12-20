@@ -154,7 +154,7 @@ class ScanQueueTest {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun aReplayIsFlaggedWhileRunningAndRemembersWhenItWasTried() = runTest {
         val repo = GatedRepo()
-        val queue = ScanQueue(repo, FakeConnectivity(), backgroundScope) { "10:42" }
+        val queue = ScanQueue(repo, FakeConnectivity(), backgroundScope, clock = { "10:42" })
         queue.submit("t", 1)
         assertEquals(null, queue.lastAttempt.value)
         assertEquals(false, queue.replaying.value)
