@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 data class LoginUiState(
     // Compte de test prérempli dans le flavor dev uniquement ; vide en prod.
     val login: String = if (AppBuildConfig.isDevEnvironment) "yankamkevin95@gmail.com" else "",
-    val password: String = if (AppBuildConfig.isDevEnvironment) "VTquCKqiGP6h96N" else "",
+    val password: String = "",
     val submitting: Boolean = false,
     val error: String? = null
 ) {
