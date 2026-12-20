@@ -66,6 +66,8 @@ private val TILE_HEIGHT = 88.dp
 fun MonitoringScreen(
     service: Service,
     onBack: () -> Unit,
+    /** Shown only to managers: opens the list of present people. */
+    onManage: (() -> Unit)? = null,
     viewModel: MonitoringViewModel = koinViewModel(key = "monitoring_${service.id}") { parametersOf(service.id) }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -81,6 +83,12 @@ fun MonitoringScreen(
     ) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(service.name, onBack = onBack)
+            if (onManage != null) {
+                androidx.compose.material3.TextButton(
+                    onClick = onManage,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                ) { Text("Gérer les présences") }
+            }
             
             androidx.compose.animation.AnimatedContent(
                 targetState = state,

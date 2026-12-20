@@ -41,6 +41,8 @@ private sealed interface AttendanceStep {
     /** [fromPicker]: opened from the "Prochain culte" card, so back returns to the week list. */
     data class CheckIn(val service: Service, val fromPicker: Boolean = false) : AttendanceStep
     data class Monitor(val service: Service, val fromPicker: Boolean = false) : AttendanceStep
+    /** Who is present at the service, opened from the monitoring screen. */
+    data class Manage(val service: Service, val fromPicker: Boolean = false) : AttendanceStep
 }
 
 /** Navigation depth, to pick the push (forward) vs pop (back) transition direction. */
@@ -49,6 +51,7 @@ private fun stepDepth(step: AttendanceStep): Int = when (step) {
     is AttendanceStep.WeekServices -> 1
     is AttendanceStep.CheckIn -> 2
     is AttendanceStep.Monitor -> 2
+    is AttendanceStep.Manage -> 3
 }
 
 /** Affluence navigation: pick a week, then a culte of that week, then check-in or monitor it. */
@@ -76,6 +79,7 @@ fun AttendanceFlow(
         step = when (val s = step) {
             is AttendanceStep.CheckIn -> backFrom(s.service, s.fromPicker)
             is AttendanceStep.Monitor -> backFrom(s.service, s.fromPicker)
+            is AttendanceStep.Manage -> AttendanceStep.Monitor(s.service, s.fromPicker)
             is AttendanceStep.WeekServices -> AttendanceStep.WeekPicker
             AttendanceStep.WeekPicker -> AttendanceStep.WeekPicker
         }
@@ -115,7 +119,14 @@ fun AttendanceFlow(
             )
             is AttendanceStep.Monitor -> MonitoringScreen(
                 service = current.service,
-                onBack = { step = backFrom(current.service, current.fromPicker) }
+                onBack = { step = backFrom(current.service, current.fromPicker) },
+                onManage = if (capabilities.affluenceManage) {
+                    { step = AttendanceStep.Manage(current.service, current.fromPicker) }
+                } else null
+            )
+            is AttendanceStep.Manage -> AttendanceManageScreen(
+                service = current.service,
+                onBack = { step = AttendanceStep.Monitor(current.service, current.fromPicker) }
             )
         }
     }

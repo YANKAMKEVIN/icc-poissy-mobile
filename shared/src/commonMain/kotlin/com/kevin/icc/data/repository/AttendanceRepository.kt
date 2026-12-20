@@ -64,7 +64,7 @@ open class AttendanceRepository(private val remote: IccRemoteDataSource) {
     ): ScanResult = remote.child(serviceId, scannedAt, idempotencyKey)
 
     /** Everyone present at a service, for the management screen (needs attendance.manage). */
-    suspend fun attendanceList(serviceId: Int): List<AttendanceEntry> = remote.attendanceList(serviceId)
+    open suspend fun attendanceList(serviceId: Int): List<AttendanceEntry> = remote.attendanceList(serviceId)
 
     suspend fun count(serviceId: Int): Int = remote.count(serviceId).count
 
@@ -84,7 +84,7 @@ open class AttendanceRepository(private val remote: IccRemoteDataSource) {
     suspend fun linkGuestToMember(attendanceId: Int, userId: Int): LinkResult =
         remote.link(attendanceId, userId)
 
-    suspend fun deleteAttendance(attendanceId: Int) = remote.delete(attendanceId)
+    open suspend fun deleteAttendance(attendanceId: Int) = remote.delete(attendanceId)
 
     companion object {
         const val MIN_QUERY = 2
