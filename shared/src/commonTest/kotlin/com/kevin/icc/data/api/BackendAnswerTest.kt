@@ -48,17 +48,11 @@ class BackendAnswerTest {
         else -> ""
     }
 
-    /** Answers login and /me like a signed-in member; [extra] handles the other paths. */
-    private fun MockRequestHandleScope.signedInDefaults(
-        path: String,
-        extra: (String) -> io.ktor.client.engine.mock.HttpResponseData?
-    ): io.ktor.client.engine.mock.HttpResponseData {
-        extra(path)?.let { return it }
-        return when (path) {
-            IccApiRoutes.LOGIN -> respond("""{"token":"access-a","refresh_token":"refresh-a"}""", headers = json)
-            IccApiRoutes.ME -> respond("""{"user":{"id":1,"username":"x"}}""", headers = json)
-            else -> respond("{}", headers = json)
-        }
+    /** Answers login and /me like a signed-in member; any other path gets an empty success. */
+    private fun MockRequestHandleScope.defaults(path: String) = when (path) {
+        IccApiRoutes.LOGIN -> respond("""{"token":"access-a","refresh_token":"refresh-a"}""", headers = json)
+        IccApiRoutes.ME -> respond("""{"user":{"id":1,"username":"x"}}""", headers = json)
+        else -> respond("{}", headers = json)
     }
 
     private fun setup(engine: MockEngine): Triple<SessionStore, IccRemoteDataSource, AuthRepository> {
@@ -79,10 +73,11 @@ class BackendAnswerTest {
         val engine = MockEngine { request ->
             val path = request.url.encodedPath
             seen += path to request.headers[HttpHeaders.Authorization]
-            signedInDefaults(path) {
-                if (it == IccApiRoutes.ME_PASSWORD) respond(
+            when (path) {
+                IccApiRoutes.ME_PASSWORD -> respond(
                     """{"ok":true,"token":"access-2","refresh_token":"refresh-2"}""", headers = json
-                ) else null
+                )
+                else -> defaults(path)
             }
         }
         val (store, _, auth) = setup(engine)
@@ -107,7 +102,7 @@ class BackendAnswerTest {
                 logoutAuth = request.headers[HttpHeaders.Authorization]
                 respond("", status = HttpStatusCode.NoContent)
             } else {
-                signedInDefaults(path) { null }
+                defaults(path)
             }
         }
         val (store, _, auth) = setup(engine)
@@ -125,7 +120,7 @@ class BackendAnswerTest {
         val engine = MockEngine { request ->
             val path = request.url.encodedPath
             if (path == IccApiRoutes.LOGOUT) respond("", status = HttpStatusCode.InternalServerError)
-            else signedInDefaults(path) { null }
+            else defaults(path)
         }
         val (store, _, auth) = setup(engine)
         auth.login("alice", "pw")
@@ -145,7 +140,7 @@ class BackendAnswerTest {
                 key = request.headers[IDEMPOTENCY_HEADER]
                 body = bodyOf(request)
                 respond("""{"status":"ok","user":"Jean Dupont","attendanceId":7,"scannedAt":"2026-12-20T07:00:00Z"}""", headers = json)
-            } else signedInDefaults(path) { null }
+            } else defaults(path)
         }
         val (_, remote, auth) = setup(engine)
         auth.login("alice", "pw")
@@ -166,7 +161,7 @@ class BackendAnswerTest {
             if (path == IccApiRoutes.ATTENDANCE_SCAN) {
                 body = bodyOf(request)
                 respond("""{"status":"ok","user":"Jean"}""", headers = json)
-            } else signedInDefaults(path) { null }
+            } else defaults(path)
         }
         val (_, remote, auth) = setup(engine)
         auth.login("alice", "pw")
@@ -183,7 +178,7 @@ class BackendAnswerTest {
             if (path == IccApiRoutes.attendanceList(3)) respond(
                 """[{"id":48213,"name":"Jean DUPONT","time":"09:05","type":"member"},{"id":48214,"name":"Enfant (-12 ans)","time":null,"type":"child"}]""",
                 headers = json
-            ) else signedInDefaults(path) { null }
+            ) else defaults(path)
         }
         val (_, remote, auth) = setup(engine)
         auth.login("alice", "pw")
