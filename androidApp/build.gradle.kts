@@ -23,16 +23,24 @@ dependencies {
     debugImplementation(libs.compose.uiTestManifest)
 }
 
+// Publication (docs/publication-android.md) : la CI fournit le numéro de version et la clé d'envoi.
+// Sans eux, le build reste possible en local : versionCode 1 et bundle de publication non signé.
+val iccVersionCode = providers.gradleProperty("iccVersionCode").orNull?.toInt() ?: 1
+val iccVersionName = providers.gradleProperty("iccVersionName").orNull ?: "1.0"
+val uploadKeystore = providers.environmentVariable("ICC_KEYSTORE_FILE").orNull
+
 android {
     namespace = "com.kevin.icc.android"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.kevin.icc"
+        // Identifiant définitif sur Google Play (décision de Kevin du 26/12/2026) : il ne se change plus
+        // après le premier envoi. Les paquets Kotlin gardent com.kevin.icc, sans effet pour l'utilisateur.
+        applicationId = "fr.iccpoissy.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = iccVersionCode
+        versionName = iccVersionName
     }
     buildFeatures {
         buildConfig = true
@@ -55,9 +63,20 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    signingConfigs {
+        if (uploadKeystore != null) {
+            create("release") {
+                storeFile = file(uploadKeystore)
+                storePassword = providers.environmentVariable("ICC_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("ICC_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("ICC_KEY_PASSWORD").get()
+            }
+        }
+    }
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
