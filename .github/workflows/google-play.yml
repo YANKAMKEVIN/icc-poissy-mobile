@@ -1,0 +1,76 @@
+name: Google Play
+
+# Construit le bundle de publication Android. Une pull request le construit et le vérifie seulement.
+# Une fusion dans main l'envoie sur la piste de test interne, si la variable PLAY_UPLOAD vaut "true"
+# et si les secrets sont posés (docs/publication-android.md).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: google-play-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Bundle de publication
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ICC_KEYSTORE_BASE64: ${{ secrets.ICC_UPLOAD_KEYSTORE_BASE64 }}
+      ICC_KEYSTORE_PASSWORD: ${{ secrets.ICC_UPLOAD_KEYSTORE_PASSWORD }}
+      ICC_KEY_ALIAS: ${{ secrets.ICC_UPLOAD_KEY_ALIAS }}
+      ICC_KEY_PASSWORD: ${{ secrets.ICC_UPLOAD_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Préparer la clé d'envoi
+        id: key
+        run: |
+          if [ -n "$ICC_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ICC_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+            echo "ICC_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Pas de clé d'envoi : le bundle est construit sans signature et rien n'est envoyé."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Construire le bundle (versionCode = 100 + numéro d'exécution)
+        run: ./gradlew :androidApp:bundleProdRelease -PiccVersionCode=$((100 + GITHUB_RUN_NUMBER)) --no-daemon
+
+      - name: Pages mémoire de 16 Ko
+        run: tools/check_16k.sh androidApp/build/outputs/bundle/prodRelease/androidApp-prod-release.aab
+
+      - name: Vérifier la signature
+        if: steps.key.outputs.signed == 'true'
+        run: jarsigner -verify androidApp/build/outputs/bundle/prodRelease/androidApp-prod-release.aab
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: icc-poissy-aab
+          path: androidApp/build/outputs/bundle/prodRelease/androidApp-prod-release.aab
+          retention-days: 14
+
+      - name: Envoyer sur la piste de test interne
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main'
+          && steps.key.outputs.signed == 'true' && vars.PLAY_UPLOAD == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: fr.iccpoissy.app
+          releaseFiles: androidApp/build/outputs/bundle/prodRelease/androidApp-prod-release.aab
+          track: internal
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
