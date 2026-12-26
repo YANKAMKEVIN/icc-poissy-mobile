@@ -29,7 +29,7 @@ firebase-crashlytics-plugin = "3.0.3"
 camerax = "1.4.2"
 mlkit-barcode = "17.3.0"
 play-services-location = "21.3.0"
-maplibre = "11.5.2"
+maplibre = "11.6.1"
 google-maps = "19.0.0"
 google-maps-compose = "6.4.1"
 
