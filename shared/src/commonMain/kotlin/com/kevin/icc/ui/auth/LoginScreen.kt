@@ -41,7 +41,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
@@ -50,12 +49,10 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.VisualTransformation
 import com.kevin.icc.core.platform.isIOS
 import com.kevin.icc.ui.theme.IccColors
@@ -101,6 +98,7 @@ fun LoginScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var passwordVisible by remember { mutableStateOf(false) }
     var showForgotPassword by remember { mutableStateOf(false) }
+    val credentialChain = remember { CredentialChain() }
 
     if (showForgotPassword) {
         AdaptiveAlertDialog(
@@ -219,23 +217,27 @@ fun LoginScreen(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surface)
                     ) {
-                        IosLoginField(
-                            label = stringResource(Res.string.login_username_label),
-                            value = state.login,
-                            onValueChange = viewModel::onLoginChange,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                            fieldModifier = Modifier.testTag(TestTags.LOGIN_FIELD)
-                        )
+                        IosLoginField(label = stringResource(Res.string.login_username_label)) {
+                            CredentialInput(
+                                value = state.login,
+                                onValueChange = viewModel::onLoginChange,
+                                kind = CredentialKind.Username,
+                                passwordVisible = passwordVisible,
+                                chain = credentialChain,
+                                modifier = Modifier.fillMaxWidth().testTag(TestTags.LOGIN_FIELD)
+                            )
+                        }
                         HorizontalDivider(Modifier.padding(start = 16.dp))
-                        IosLoginField(
-                            label = stringResource(Res.string.login_password_label),
-                            value = state.password,
-                            onValueChange = viewModel::onPasswordChange,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                            visualTransformation = passwordTransform,
-                            trailing = eyeIcon,
-                            fieldModifier = Modifier.testTag(TestTags.PASSWORD_FIELD)
-                        )
+                        IosLoginField(label = stringResource(Res.string.login_password_label), trailing = eyeIcon) {
+                            CredentialInput(
+                                value = state.password,
+                                onValueChange = viewModel::onPasswordChange,
+                                kind = CredentialKind.Password,
+                                passwordVisible = passwordVisible,
+                                chain = credentialChain,
+                                modifier = Modifier.fillMaxWidth().testTag(TestTags.PASSWORD_FIELD)
+                            )
+                        }
                     }
                     if (emailError) {
                         Text(
@@ -314,12 +316,8 @@ fun LoginScreen(
 @Composable
 private fun IosLoginField(
     label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    keyboardOptions: KeyboardOptions,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
-    fieldModifier: Modifier = Modifier
+    input: @Composable () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().padding(16.dp),
@@ -334,16 +332,7 @@ private fun IosLoginField(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 3.dp)
             )
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                visualTransformation = visualTransformation,
-                keyboardOptions = keyboardOptions,
-                textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(IccColors.Blue),
-                modifier = Modifier.fillMaxWidth().then(fieldModifier)
-            )
+            input()
         }
         if (trailing != null) trailing()
     }
