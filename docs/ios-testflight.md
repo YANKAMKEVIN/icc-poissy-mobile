@@ -1,6 +1,6 @@
 # Publier sur TestFlight
 
-Le workflow **iOS TestFlight** construit l'app `fr.iccpoissy.app`, la signe et l'envoie sur App Store Connect. Il ne se lance qu'à la main.
+Le workflow **iOS TestFlight** construit l'app `fr.iccpoissy.app`, la signe et l'envoie sur App Store Connect. Il se lance à chaque fusion dans `main` qui touche l'app, et aussi à la main.
 
 ## À faire une fois
 
@@ -29,6 +29,6 @@ Dépôt → Settings → Secrets and variables → Actions. Ne jamais les coller
 
 ## Publier une version
 
-Actions → **iOS TestFlight** → Run workflow. Le numéro de build est celui de l'exécution. La version affichée (`MARKETING_VERSION`) se change dans `iosApp/Configuration/Config.xcconfig`.
+Rien à faire après une fusion. Pour relancer à la main : Actions → **iOS TestFlight** → Run workflow. Le numéro de build est celui de l'exécution. La version affichée (`MARKETING_VERSION`) se change dans `iosApp/Configuration/Config.xcconfig`.
 
-Une fois le build traité par Apple, l'ajouter à un groupe de testeurs dans App Store Connect → TestFlight. Des testeurs externes demandent une première revue par Apple.
+Le groupe interne reçoit chaque build tout seul. Le workflow attend ensuite qu'Apple ait traité le build, l'ajoute au groupe externe **Église** et le propose à la validation d'Apple. La fiche « Test Information » (contact, compte de démonstration) doit être remplie pour que la validation parte ; sinon le workflow le signale par un avertissement. La question du chiffrement n'est plus posée : `Info.plist` déclare qu'aucun chiffrement non exempté n'est utilisé (à revoir si l'app en ajoute un).
