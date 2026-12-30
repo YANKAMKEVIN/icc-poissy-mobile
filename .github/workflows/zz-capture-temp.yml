@@ -17,9 +17,9 @@ jobs:
       - run: |
           set -euo pipefail
           udid=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone' | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid"
+          echo "simulateur $udid"; xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid"
           xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
-            -destination "id=$udid" -derivedDataPath build/dd PRODUCT_BUNDLE_IDENTIFIER=fr.iccpoissy.app CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E 'error:|^e:' build.log | head -30; exit 1; }
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build/dd PRODUCT_BUNDLE_IDENTIFIER=fr.iccpoissy.app CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E 'error:|^e:' build.log | head -30; exit 1; }
           app=$(find build/dd/Build/Products -maxdepth 2 -name '*.app' | head -1)
           xcrun simctl install "$udid" "$app"
           xcrun simctl launch "$udid" fr.iccpoissy.app
