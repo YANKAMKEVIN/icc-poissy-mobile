@@ -5,7 +5,7 @@ on:
 jobs:
   capture:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -16,10 +16,13 @@ jobs:
 
       - run: |
           set -euo pipefail
-          udid=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone' | grep -oE '[0-9A-F-]{36}')
-          echo "simulateur $udid"; xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid"
+          echo "ETAPE construction $(date +%T)"
           xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
             -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build/dd PRODUCT_BUNDLE_IDENTIFIER=fr.iccpoissy.app CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E 'error:|^e:' build.log | head -30; exit 1; }
+          echo "ETAPE simulateur $(date +%T)"
+          udid=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone' | grep -oE '[0-9A-F-]{36}')
+          echo "simulateur $udid"; xcrun simctl boot "$udid"; perl -e 'alarm 900; exec @ARGV' xcrun simctl bootstatus "$udid" || { echo "::error::simulateur iOS pas prêt en 15 min"; exit 1; }
+          echo "ETAPE lancement $(date +%T)"
           app=$(find build/dd/Build/Products -maxdepth 2 -name '*.app' | head -1)
           xcrun simctl install "$udid" "$app"
           xcrun simctl launch "$udid" fr.iccpoissy.app
